@@ -37,7 +37,7 @@ function Footer() {
         <span>GPU Rental · made in India for students</span>
         <Link href="/" className="hover:text-ink">Rent a GPU</Link>
         <Link href="/host" className="hover:text-ink">Rent out your GPU</Link>
-        <span className="ml-auto font-mono text-xs">payments in Razorpay test mode</span>
+        <span className="ml-auto font-mono text-xs">early testing · no real money yet</span>
       </div>
     </footer>
   );

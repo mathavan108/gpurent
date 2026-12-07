@@ -126,8 +126,8 @@ def verify_payment(body: VerifyPayment, user: User = Depends(current_user)):
 
 @router.post("/payments/fake-checkout")
 def fake_checkout(body: FakeCheckout, user: User = Depends(current_user)):
-    """FAKE MODE ONLY: pretend the user paid with UPI. Returns what Razorpay would."""
-    if settings.payments_mode != "fake":
+    """FAKE / FREE MODE ONLY: pretend the user paid with UPI. Returns what Razorpay would."""
+    if settings.payments_mode not in ("fake", "free"):
         raise HTTPException(404, "Not available")
     return gateway.fake_checkout(body.order_id)
 

@@ -26,6 +26,7 @@ class NewMachine(BaseModel):
 
 
 class MachineUpdate(BaseModel):
+    name: str | None = None
     upi_id: str | None = None
     accepting: bool | None = None
 
@@ -50,7 +51,8 @@ def _check_upi(upi_id: str) -> str:
 
 
 def _my_host(cur, host_id: str, user: User) -> dict:
-    cur.execute("select * from hosts where id = %s and owner_id = %s for update", (host_id, user.id))
+    cur.execute("""select * from hosts where id = %s and owner_id = %s and removed_at is null
+                   for update""", (host_id, user.id))
     host = cur.fetchone()
     if host is None:
         raise HTTPException(404, "Machine not found")
@@ -69,7 +71,8 @@ def my_machines(user: User = Depends(current_user)):
     with db.transaction() as cur:
         cur.execute("""select id, name, upi_id, status, approved, accepting, mode, last_seen,
                               default_price_paise, created_at
-                       from hosts where owner_id = %s order by created_at""", (user.id,))
+                       from hosts where owner_id = %s and removed_at is null
+                       order by created_at""", (user.id,))
         hosts = cur.fetchall()
         for h in hosts:
             # GPUs on this machine, with the current rental (no renter details: privacy)
@@ -108,10 +111,39 @@ def add_machine(body: NewMachine, user: User = Depends(current_user)):
 def update_machine(host_id: str, body: MachineUpdate, user: User = Depends(current_user)):
     with db.transaction() as cur:
         _my_host(cur, host_id, user)
+        if body.name is not None:
+            name = body.name.strip().lower()
+            if not NAME_RE.match(name):
+                raise HTTPException(400, "Name: 3-30 characters, lowercase letters, digits and '-'")
+            cur.execute("select 1 from hosts where name = %s and id <> %s", (name, host_id))
+            if cur.fetchone():
+                raise HTTPException(409, "That machine name is taken, pick another")
+            cur.execute("update hosts set name = %s where id = %s", (name, host_id))
         if body.upi_id is not None:
             cur.execute("update hosts set upi_id = %s where id = %s", (_check_upi(body.upi_id), host_id))
         if body.accepting is not None:  # pause / resume new bookings
             cur.execute("update hosts set accepting = %s where id = %s", (body.accepting, host_id))
+    return {"ok": True}
+
+
+@router.delete("/machines/{host_id}")
+def remove_machine(host_id: str, user: User = Depends(current_user)):
+    """Remove a machine. Not while someone is renting it. Old rentals and payouts stay on
+    record; the machine disappears everywhere and its agent key stops working."""
+    with db.transaction() as cur:
+        host = _my_host(cur, host_id, user)
+        cur.execute("""select 1 from bookings b join gpus g on g.id = b.gpu_id
+                       where g.host_id = %s and b.status in ('pending_payment', 'paid', 'starting', 'running')
+                       limit 1""", (host_id,))
+        if cur.fetchone():
+            raise HTTPException(409, "Someone is renting this machine right now. Pause it, and remove "
+                                     "it after the rental ends.")
+        _, dead_hash = new_host_key()  # nobody knows this key, so the old agent is locked out
+        # Free the name so it can be used again (the row stays for old bookings and payouts)
+        cur.execute("""update hosts set removed_at = now(), status = 'disabled', accepting = false,
+                              secret_key_hash = %s, name = left(name, 20) || '-removed-' || left(id::text, 6)
+                       where id = %s""", (dead_hash, host["id"]))
+        cur.execute("update gpus set enabled = false where host_id = %s", (host["id"],))
     return {"ok": True}
 
 

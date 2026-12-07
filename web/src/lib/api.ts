@@ -16,7 +16,7 @@ export interface Gpu {
 }
 
 export interface Checkout {
-  mode: "fake" | "razorpay";
+  mode: "fake" | "free" | "razorpay";
   key_id: string;
   order_id: string;
   amount_paise: number;
@@ -142,4 +142,33 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.detail ?? `Request failed (${res.status})`);
   return data as T;
+}
+
+export interface AdminBooking {
+  id: string;
+  status: BookingStatus;
+  failure_reason: string | null;
+  hours: number;
+  price_per_hour_paise: number;
+  total_paid_paise: number;
+  refund_due_paise: number;
+  refunded_paise: number;
+  host_share_paise: number | null;
+  start_time: string | null;
+  end_time: string | null;
+  created_at: string;
+  renter_email: string;
+  model: string;
+  machine: string;
+}
+
+// "free" while testing with friends (no payment step), "razorpay" or "fake" otherwise.
+// Asked once per page load: the GPU list answers it, no login needed.
+export type PaymentsMode = "free" | "fake" | "razorpay";
+let modePromise: Promise<PaymentsMode> | null = null;
+export function paymentsMode(): Promise<PaymentsMode> {
+  modePromise ??= api<{ payments?: PaymentsMode }>("/gpus")
+    .then((d) => d.payments ?? "razorpay")
+    .catch(() => { modePromise = null; return "razorpay" as const; });
+  return modePromise;
 }

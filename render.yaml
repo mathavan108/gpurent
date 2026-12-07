@@ -32,7 +32,7 @@ services:
       - key: STORAGE_BUCKET
         value: workspaces
       - key: PAYMENTS_MODE
-        value: razorpay
+        value: free                  # testing: no payment step. Back to "razorpay" to take payments
       - key: RAZORPAY_KEY_ID
         value: rzp_test_U8pEZpRKEvXLdK
       - key: HOST_SHARE_PERCENT

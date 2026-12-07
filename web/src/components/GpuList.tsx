@@ -12,11 +12,12 @@ const HOUR_CHOICES = [1, 2, 4];
 
 export function GpuList() {
   const [gpus, setGpus] = useState<Gpu[] | null>(null);
+  const [free, setFree] = useState(false); // testing phase: no payment step
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
-    api<{ gpus: Gpu[] }>("/gpus")
-      .then((d) => { setGpus(d.gpus); setError(""); })
+    api<{ gpus: Gpu[]; payments?: string }>("/gpus")
+      .then((d) => { setGpus(d.gpus); setFree(d.payments === "free"); setError(""); })
       .catch((e) => setError(e.message));
   }, []);
 
@@ -55,7 +56,7 @@ export function GpuList() {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {sorted.map((g) => <GpuCard key={g.id} gpu={g} onChange={load} />)}
+      {sorted.map((g) => <GpuCard key={g.id} gpu={g} free={free} onChange={load} />)}
     </div>
   );
 }
@@ -87,7 +88,7 @@ function StateTag({ gpu }: { gpu: Gpu }) {
   return <span className="tag border-line text-muted"><span className="dot" />Offline</span>;
 }
 
-function GpuCard({ gpu, onChange }: { gpu: Gpu; onChange: () => void }) {
+function GpuCard({ gpu, free: noPayment, onChange }: { gpu: Gpu; free: boolean; onChange: () => void }) {
   const [hours, setHours] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -147,7 +148,8 @@ function GpuCard({ gpu, onChange }: { gpu: Gpu; onChange: () => void }) {
             ))}
           </div>
           <button onClick={book} disabled={busy} className="btn-accent mt-2 w-full py-2.5">
-            {busy ? "Opening payment…" : `Book ${hours} h · ${rupees(total)}`}
+            {busy ? (noPayment ? "Starting…" : "Opening payment…")
+              : noPayment ? `Start ${hours} h · free while testing` : `Book ${hours} h · ${rupees(total)}`}
           </button>
         </div>
       )}

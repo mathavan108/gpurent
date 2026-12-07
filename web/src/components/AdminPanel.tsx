@@ -1,8 +1,9 @@
 "use client";
 // Admin: approve / disable hosts, see reliability, record weekly UPI payouts.
 import { useCallback, useEffect, useState } from "react";
-import { AdminHost, api, Owed } from "@/lib/api";
-import { ago, rupees } from "@/lib/format";
+import { AdminBooking, AdminHost, api, BookingStatus, Owed } from "@/lib/api";
+import { ago, hhmm, rupees } from "@/lib/format";
+import { BookingStatusTag } from "./MyBookings";
 import { useAuth } from "./AuthProvider";
 
 export function AdminPanel() {
@@ -104,6 +105,8 @@ export function AdminPanel() {
         </div>
       </section>
 
+      <AdminBookings />
+
       <section className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <h2 className="text-lg font-semibold tracking-tight">Payouts owed</h2>
@@ -149,5 +152,83 @@ function PayoutRow({ o, until, onPaid, onError }: {
              className="ml-auto input w-auto py-1" />
       <button disabled={!utr.trim()} onClick={record} className="btn-primary py-1">Record payout</button>
     </div>
+  );
+}
+
+const STATUS_FILTERS: (BookingStatus | "")[] = ["", "running", "starting", "pending_payment", "ended", "failed", "refunded", "expired"];
+
+// All bookings, newest first: for answering "I paid but…" quickly.
+function AdminBookings() {
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<BookingStatus | "">("");
+  const [rows, setRows] = useState<AdminBooking[] | null>(null);
+  const [error, setError] = useState("");
+
+  const search = useCallback(() => {
+    const params = new URLSearchParams({ q: q.trim(), status });
+    api<{ bookings: AdminBooking[] }>(`/admin/bookings?${params}`)
+      .then((d) => { setRows(d.bookings); setError(""); }, (e) => setError(e.message));
+  }, [q, status]);
+
+  // Search again shortly after typing stops, and whenever the status filter changes
+  useEffect(() => {
+    const t = setTimeout(search, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">Bookings</h2>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Renter email or booking id"
+               className="input ml-auto w-64 py-1.5" />
+        <select value={status} onChange={(e) => setStatus(e.target.value as BookingStatus | "")}
+                className="input w-auto py-1.5">
+          {STATUS_FILTERS.map((s) => <option key={s} value={s}>{s === "" ? "All statuses" : s.replace("_", " ")}</option>)}
+        </select>
+      </div>
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      <div className="card overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-paper text-left text-muted">
+            <tr>
+              <th className="px-3 py-2">When</th><th className="px-3 py-2">Renter</th>
+              <th className="px-3 py-2">GPU · machine</th><th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Paid</th><th className="px-3 py-2">Refund</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows === null ? (
+              <tr><td colSpan={6} className="px-3 py-4 text-muted">Loading…</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={6} className="px-3 py-4 text-muted">No bookings match.</td></tr>
+            ) : rows.map((b) => (
+              <tr key={b.id} className="border-t border-line align-top">
+                <td className="px-3 py-2 whitespace-nowrap">
+                  {new Date(b.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}{" "}
+                  {hhmm(b.created_at)}
+                  <div className="font-mono text-xs text-muted" title={b.id}>{b.id.slice(0, 8)}</div>
+                </td>
+                <td className="px-3 py-2">{b.renter_email}</td>
+                <td className="px-3 py-2">
+                  {b.model}
+                  <div className="text-xs text-muted">{b.machine} · {b.hours} h</div>
+                </td>
+                <td className="px-3 py-2">
+                  <BookingStatusTag status={b.status} />
+                  {b.failure_reason && <div className="mt-1 max-w-56 text-xs text-muted">{b.failure_reason}</div>}
+                </td>
+                <td className="px-3 py-2 font-mono">{rupees(b.total_paid_paise)}</td>
+                <td className="px-3 py-2 font-mono">
+                  {b.refund_due_paise === 0 ? "—"
+                    : b.refunded_paise >= b.refund_due_paise ? rupees(b.refunded_paise)
+                    : <span className="text-warn">{rupees(b.refund_due_paise)} due</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

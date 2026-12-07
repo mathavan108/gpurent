@@ -49,7 +49,10 @@ function openRazorpay(c: Checkout, email: string): Promise<PaymentResult | null>
 /** Pay; returns the updated booking, or null if the user cancelled. */
 export async function pay(c: Checkout, email: string): Promise<Booking | null> {
   let result: PaymentResult | null;
-  if (c.mode === "fake") {
+  if (c.mode === "free") {
+    // Testing phase: nothing to pay, confirm straight away
+    result = await api<PaymentResult>("/payments/fake-checkout", { method: "POST", body: { order_id: c.order_id } });
+  } else if (c.mode === "fake") {
     const ok = window.confirm(`TEST MODE: pretend to pay ${rupees(c.amount_paise)} with UPI?`);
     result = ok ? await api<PaymentResult>("/payments/fake-checkout", { method: "POST", body: { order_id: c.order_id } }) : null;
   } else {

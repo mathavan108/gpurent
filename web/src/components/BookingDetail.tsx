@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { api, Booking, Checkout } from "@/lib/api";
+import { api, Booking, Checkout, paymentsMode } from "@/lib/api";
 import { pay } from "@/lib/checkout";
 import { countdown, hhmm, rupees } from "@/lib/format";
 import { useAuth } from "./AuthProvider";
@@ -17,6 +17,7 @@ export function BookingDetail() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [free, setFree] = useState(false); // testing phase: nothing is charged
   const [now, setNow] = useState<number | null>(null);
   const clockOffset = useRef(0); // server clock minus this device's clock
 
@@ -43,6 +44,10 @@ export function BookingDetail() {
     const t = setInterval(load, waiting ? 3000 : 10_000);
     return () => clearInterval(t);
   }, [session, load, waiting]);
+
+  useEffect(() => {
+    paymentsMode().then((m) => setFree(m === "free"));
+  }, []);
 
   // Tick the countdown every second
   useEffect(() => {
@@ -99,7 +104,7 @@ export function BookingDetail() {
           <BookingStatusTag status={b.status} />
         </div>
         <p className="mt-1 font-mono text-xs text-muted">
-          {b.gpu.vram_gb} GB VRAM · {totalHours} h · {rupees(b.price_per_hour_paise)}/h · paid {rupees(b.total_paid_paise)}
+          {b.gpu.vram_gb} GB VRAM · {totalHours} h{free ? " · free while testing" : ` · ${rupees(b.price_per_hour_paise)}/h · paid ${rupees(b.total_paid_paise)}`}
         </p>
       </div>
 
@@ -164,7 +169,7 @@ export function BookingDetail() {
                 {copied ? "Link copied" : "Copy link"}
               </button>
               <button disabled={busy || msLeft < 60_000} onClick={extend} className="btn-secondary">
-                + 1 hour · {rupees(b.price_per_hour_paise)}
+                + 1 hour{free ? "" : ` · ${rupees(b.price_per_hour_paise)}`}
               </button>
             </div>
             <p className="mt-4 text-xs text-muted">

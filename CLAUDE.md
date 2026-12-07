@@ -6,6 +6,8 @@ code with short comments. All 7 milestones are built; see docs/LEARNING-GUIDE.md
 
 ## Product rules
 - Renter picks a GPU, chooses 1, 2 or 4 hours, pays upfront with UPI via Razorpay (TEST mode only).
+  **Live site currently runs PAYMENTS_MODE=free** (testing with friends: no payment step, amounts
+  are not real money). Switch back with PAYMENTS_MODE=razorpay on Render + render.yaml.
 - No wallet. Price = price_per_hour × hours (e.g. 2 h × ₹15 = ₹30).
 - The clock starts when the notebook is READY (agent reports "running"), not at payment.
 - Countdown in the UI, warnings at 10 and 5 min left, "Extend 1 hour" = another payment.

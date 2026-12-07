@@ -127,15 +127,20 @@ function MachineCard({ m, config, onChange, onNewKey }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(m.name);
+  const [upi, setUpi] = useState(m.upi_id ?? "");
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
     setError("");
     try {
       await action();
       onChange();
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -143,6 +148,16 @@ function MachineCard({ m, config, onChange, onNewKey }: {
 
   const togglePause = () =>
     run(() => api(`/host/machines/${m.id}`, { method: "PATCH", body: { accepting: !m.accepting } }));
+  const saveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await run(() => api(`/host/machines/${m.id}`, { method: "PATCH", body: { name, upi_id: upi } }));
+    if (ok) setEditing(false);
+  };
+  const remove = () => {
+    if (!window.confirm(`Remove “${m.name}”? It disappears from the site and its agent stops working. `
+                        + "Your past rentals and payouts stay on record.")) return;
+    run(() => api(`/host/machines/${m.id}`, { method: "DELETE" }));
+  };
   const rotateKey = () => {
     if (!window.confirm("Make a new key? The old one stops working right away; you then paste the new install line on that machine.")) return;
     run(async () => {
@@ -165,10 +180,34 @@ function MachineCard({ m, config, onChange, onNewKey }: {
               {m.accepting ? "Pause new rentals" : "Resume rentals"}
             </button>
           )}
+          <button disabled={busy} onClick={() => setEditing(!editing)} className="btn-secondary text-sm">Edit</button>
           <button disabled={busy} onClick={rotateKey} className="btn-secondary text-sm">New key</button>
         </div>
       </div>
-      <p className="mt-1 text-sm text-muted">Payouts to UPI: {m.upi_id ?? "not set"}</p>
+
+      {editing ? (
+        <form onSubmit={saveEdit} className="mt-4 grid gap-3 rounded-md bg-paper p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <label className="text-sm">
+            <span className="label">Machine name</span>
+            <input required value={name} onChange={(e) => setName(e.target.value)} className="input" />
+          </label>
+          <label className="text-sm">
+            <span className="label">UPI ID for payouts</span>
+            <input required value={upi} onChange={(e) => setUpi(e.target.value)} placeholder="name@okaxis" className="input" />
+          </label>
+          <div className="flex gap-2">
+            <button disabled={busy} className="btn-primary">Save</button>
+            <button type="button" onClick={() => { setEditing(false); setName(m.name); setUpi(m.upi_id ?? ""); }}
+                    className="btn-secondary">Cancel</button>
+          </div>
+          <button type="button" disabled={busy} onClick={remove}
+                  className="justify-self-start text-sm text-red-700 hover:underline sm:col-span-3">
+            Remove this machine…
+          </button>
+        </form>
+      ) : (
+        <p className="mt-1 text-sm text-muted">Payouts to UPI: <span className="font-mono">{m.upi_id ?? "not set"}</span></p>
+      )}
 
       {m.gpus.length === 0 ? (
         <p className="mt-3 text-sm text-muted">

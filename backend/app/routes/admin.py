@@ -37,6 +37,7 @@ def all_hosts():
                            or b.failure_reason like 'notebook did not start%'
                            or b.failure_reason like 'notebook kept crashing%')) as host_failures_30d
             from hosts h left join users u on u.id = h.owner_id
+            where h.removed_at is null
             order by h.approved, h.created_at desc""")
         return {"hosts": cur.fetchall()}
 
@@ -64,6 +65,26 @@ def disable(host_id: str):
 @router.post("/hosts/{host_id}/enable")
 def enable(host_id: str):
     return _set(host_id, "update hosts set status = 'offline'")  # online again at next heartbeat
+
+
+@router.get("/bookings")
+def all_bookings(q: str = "", status: str = ""):
+    """Latest 100 bookings, for answering "I paid but...". q = renter email or booking id start."""
+    q = q.strip().lower()
+    with db.transaction() as cur:
+        cur.execute("""
+            select b.id, b.status, b.failure_reason, b.hours + b.extra_hours as hours,
+                   b.price_per_hour_paise, b.total_paid_paise, b.refund_due_paise, b.refunded_paise,
+                   b.host_share_paise, b.start_time, b.end_time, b.created_at,
+                   u.email as renter_email, g.model, h.name as machine
+            from bookings b
+            join users u on u.id = b.renter_id
+            join gpus g on g.id = b.gpu_id
+            join hosts h on h.id = g.host_id
+            where (%(q)s = '' or lower(u.email) like '%%' || %(q)s || '%%' or b.id::text like %(q)s || '%%')
+              and (%(status)s = '' or b.status = %(status)s)
+            order by b.created_at desc limit 100""", {"q": q, "status": status})
+        return {"bookings": cur.fetchall()}
 
 
 @router.get("/payouts")

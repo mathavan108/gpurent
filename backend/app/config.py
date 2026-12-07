@@ -19,7 +19,9 @@ class Settings:
     supabase_service_key: str = _get("SUPABASE_SERVICE_KEY")
     storage_bucket: str = _get("STORAGE_BUCKET", "workspaces")
 
-    payments_mode: str = _get("PAYMENTS_MODE", "fake")  # "fake" or "razorpay"
+    # "razorpay" = real checkout, "fake" = pretend checkout (dev), "free" = no payment step at all
+    # while testing with friends (bookings are confirmed at once; amounts are not real money)
+    payments_mode: str = _get("PAYMENTS_MODE", "fake")
     razorpay_key_id: str = _get("RAZORPAY_KEY_ID")
     razorpay_key_secret: str = _get("RAZORPAY_KEY_SECRET")
     razorpay_webhook_secret: str = _get("RAZORPAY_WEBHOOK_SECRET")
@@ -42,5 +44,5 @@ class Settings:
 
 settings = Settings()
 
-if settings.payments_mode not in ("fake", "razorpay"):
-    raise SystemExit("PAYMENTS_MODE must be 'fake' or 'razorpay'")
+if settings.payments_mode not in ("fake", "free", "razorpay"):
+    raise SystemExit("PAYMENTS_MODE must be 'fake', 'free' or 'razorpay'")

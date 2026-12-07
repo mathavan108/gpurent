@@ -40,7 +40,8 @@ def list_gpus():
             "state": state,
             "booked_until": r["end_time"].isoformat() if state == "booked" and r["end_time"] else None,
         })
-    return {"gpus": gpus, "server_time": now().isoformat()}
+    # payments: "free" tells the website to say "free while testing" instead of asking to pay
+    return {"gpus": gpus, "server_time": now().isoformat(), "payments": settings.payments_mode}
 
 
 @router.get("/health")

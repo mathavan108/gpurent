@@ -36,6 +36,9 @@ def client():
     app.dependency_overrides.clear()
     with db.transaction() as cur:  # clean up everything this test made
         ids = [u.id for u in USERS.values()]
+        cur.execute("delete from refunds where booking_id in (select id from bookings where renter_id = any(%s))", (ids,))
+        cur.execute("delete from payments where booking_id in (select id from bookings where renter_id = any(%s))", (ids,))
+        cur.execute("delete from bookings where renter_id = any(%s)", (ids,))
         cur.execute("delete from gpus where host_id in (select id from hosts where owner_id = any(%s))", (ids,))
         cur.execute("delete from hosts where owner_id = any(%s)", (ids,))
         cur.execute("delete from users where id = any(%s)", (ids,))
@@ -114,3 +117,46 @@ def test_host_signup_approval_and_controls(client):
     client.post(f"/admin/hosts/{host_id}/disable", headers=as_("admin"))
     assert not listed(client, gpu["id"])
     assert client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {new}"}, json=hb).status_code == 403
+
+
+def test_edit_remove_and_admin_bookings(client):
+    r = client.post("/host/machines", headers=as_("owner"),
+                    json={"name": f"desk-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 15})
+    host_id, key = r.json()["machine"]["id"], r.json()["host_secret_key"]
+    hb = {"mode": "fake", "gpus": [{"index": 0, "model": "RTX 3050", "vram_gb": 4}]}
+    client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {key}"}, json=hb)
+    client.post(f"/admin/hosts/{host_id}/approve", headers=as_("admin"))
+
+    # 1. Rename and change UPI ID; bad values and other people's machines are refused
+    m = f"/host/machines/{host_id}"
+    assert client.patch(m, headers=as_("owner"), json={"name": f"desk2-{RUN}", "upi_id": "new@ybl"}).status_code == 200
+    mine = client.get("/host/machines", headers=as_("owner")).json()["machines"]
+    assert any(x["name"] == f"desk2-{RUN}" and x["upi_id"] == "new@ybl" for x in mine)
+    assert client.patch(m, headers=as_("owner"), json={"name": f"laptop-{RUN}"}).status_code == 409  # taken
+    assert client.patch(m, headers=as_("owner"), json={"name": "No Spaces"}).status_code == 400
+    assert client.patch(m, headers=as_("renter"), json={"upi_id": "x@ybl"}).status_code == 404
+
+    # 2. A renter books it: it can't be removed while the booking is active
+    gpu_id = mine[-1]["gpus"][0]["id"]
+    booking = client.post("/bookings", headers=as_("renter"), json={"gpu_id": gpu_id, "hours": 1}).json()["booking"]
+    assert client.delete(m, headers=as_("owner")).status_code == 409
+
+    # 3. Admin finds the booking by renter email and by id
+    found = client.get(f"/admin/bookings?q=renter-{RUN}", headers=as_("admin")).json()["bookings"]
+    assert any(b["id"] == booking["id"] and b["machine"] == f"desk2-{RUN}" for b in found)
+    found = client.get(f"/admin/bookings?q={booking['id'][:8]}&status=pending_payment", headers=as_("admin")).json()
+    assert [b["id"] for b in found["bookings"]] == [booking["id"]]
+    assert client.get("/admin/bookings", headers=as_("owner")).status_code == 403
+
+    # 4. After the booking is cancelled the machine can be removed: gone everywhere, key dead
+    client.post(f"/bookings/{booking['id']}/cancel", headers=as_("renter"))
+    assert client.delete(m, headers=as_("renter")).status_code == 404  # not theirs
+    assert client.delete(m, headers=as_("owner")).status_code == 200
+    assert all(x["id"] != host_id for x in client.get("/host/machines", headers=as_("owner")).json()["machines"])
+    assert all(h["id"] != host_id for h in client.get("/admin/hosts", headers=as_("admin")).json()["hosts"])
+    assert not listed(client, gpu_id)
+    assert client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {key}"}, json=hb).status_code in (401, 403)
+    # ...and its name can be used again
+    r = client.post("/host/machines", headers=as_("owner"),
+                    json={"name": f"desk2-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 15})
+    assert r.status_code == 200, r.text
