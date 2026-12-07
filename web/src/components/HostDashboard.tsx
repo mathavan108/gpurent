@@ -66,7 +66,7 @@ export function HostDashboard() {
 
       {session && (
         <>
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           {earnings && <EarningsSummary e={earnings} />}
 
           {newKey && <KeyPanel name={newKey.name} secret={newKey.key} onClose={() => setNewKey(null)} />}
@@ -114,7 +114,7 @@ function EarningsSummary({ e }: { e: Earnings }) {
 
 function StatusBadge({ m }: { m: Machine }) {
   const [label, style] =
-    m.status === "disabled" ? ["Disabled by admin", "border-red-200 bg-red-50 text-red-700"]
+    m.status === "disabled" ? ["Disabled by admin", "border-danger/30 bg-danger/10 text-danger"]
     : !m.approved ? [m.status === "online" ? "Online · waiting for approval" : "Waiting for approval", "border-warn/30 bg-warn/5 text-warn"]
     : m.status !== "online" ? ["Offline", "border-line text-muted"]
     : !m.accepting ? ["Paused", "border-line text-muted"]
@@ -201,7 +201,7 @@ function MachineCard({ m, config, onChange, onNewKey }: {
                     className="btn-secondary">Cancel</button>
           </div>
           <button type="button" disabled={busy} onClick={remove}
-                  className="justify-self-start text-sm text-red-700 hover:underline sm:col-span-3">
+                  className="justify-self-start text-sm text-danger hover:underline sm:col-span-3">
             Remove this machine…
           </button>
         </form>
@@ -216,7 +216,7 @@ function MachineCard({ m, config, onChange, onNewKey }: {
       ) : (
         m.gpus.map((g) => <GpuRow key={g.id} g={g} config={config} onChange={onChange} />)
       )}
-      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }
@@ -310,7 +310,7 @@ function AddMachine({ config, onAdded }: { config: HostConfig | null; onAdded: (
         Name: lowercase letters, numbers and dashes. You keep {config?.host_share_percent ?? 65}% of the price.
       </p>
       <button disabled={busy} className="btn-primary">{busy ? "Adding…" : "Add machine & get agent key"}</button>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
     </form>
   );
 }
@@ -333,7 +333,7 @@ function KeyPanel({ name, secret, onClose }: { name: string; secret: string; onC
   return (
     <section className="card border-accent/50 p-5">
       <h2 className="text-lg font-semibold tracking-tight">Connect “{name}”: one line to paste</h2>
-      <p className="mt-1 text-sm text-red-700">
+      <p className="mt-1 text-sm text-danger">
         Copy it now: it contains this machine&apos;s secret key and is shown only once. Don&apos;t share it.
       </p>
 

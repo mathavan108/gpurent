@@ -9,53 +9,48 @@ export function Header() {
   const path = usePathname();
 
   const links = [
-    { href: "/", label: "Rent a GPU", show: true },
+    { href: "/gpus", label: "Find a GPU", show: true },
     { href: "/bookings", label: "My bookings", show: !!session },
     { href: "/host", label: "Rent out your GPU", show: true },
     { href: "/admin", label: "Admin", show: !!me?.is_admin },
   ].filter((l) => l.show);
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const current = (href: string) => (path.startsWith(href) ? "page" : undefined);
 
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-paper/90 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center gap-6 px-5 py-3">
-        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+    <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl items-center gap-7 px-5 py-3.5">
+        <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold hover:text-ink">
           <ChipMark />
-          GPU Rental
+          gpurent
         </Link>
 
-        <nav className="hidden items-center gap-1 text-sm sm:flex">
+        <nav className="hidden items-center gap-6 sm:flex">
           {links.map((l) => (
-            <Link key={l.href} href={l.href}
-                  className={`rounded-md px-2.5 py-1.5 ${active(l.href) ? "bg-ink/5 text-ink" : "text-muted hover:text-ink"}`}>
-              {l.label}
-            </Link>
+            <Link key={l.href} href={l.href} className="navlink" aria-current={current(l.href)}>{l.label}</Link>
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-3 text-sm">
+        <div className="ml-auto flex items-center gap-4 text-sm">
           {session ? (
             <>
               <span className="hidden max-w-48 truncate text-muted md:inline" title={session.user.email}>
                 {session.user.email}
               </span>
-              <button onClick={() => supabase?.auth.signOut()} className="text-muted hover:text-ink">
-                Log out
-              </button>
+              <button onClick={() => supabase?.auth.signOut()} className="navlink">Log out</button>
             </>
           ) : (
-            <Link href="/login" className="btn-primary py-1.5">Log in</Link>
+            <>
+              <Link href="/login" className="navlink hidden sm:inline">Log in</Link>
+              <Link href="/login?next=/gpus" className="btn-accent px-4 py-2">Start renting →</Link>
+            </>
           )}
         </div>
       </div>
 
       {/* phones: the same links as a scrollable row */}
-      <nav className="flex gap-1 overflow-x-auto px-3 pb-2 text-sm sm:hidden">
+      <nav className="flex gap-5 overflow-x-auto px-5 pb-3 sm:hidden">
         {links.map((l) => (
-          <Link key={l.href} href={l.href}
-                className={`shrink-0 rounded-md px-2.5 py-1.5 ${active(l.href) ? "bg-ink/5 text-ink" : "text-muted"}`}>
-            {l.label}
-          </Link>
+          <Link key={l.href} href={l.href} className="navlink shrink-0" aria-current={current(l.href)}>{l.label}</Link>
         ))}
       </nav>
     </header>
@@ -65,15 +60,10 @@ export function Header() {
 // A tiny chip drawing: a square with pins on each side
 function ChipMark() {
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-      <rect x="4.5" y="4.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="8" y="8" width="4" height="4" fill="var(--color-accent)" />
-      {[7, 10, 13].map((p) => (
-        <g key={p} stroke="currentColor" strokeWidth="1.5">
-          <line x1={p} y1="1.5" x2={p} y2="4.5" /><line x1={p} y1="15.5" x2={p} y2="18.5" />
-          <line x1="1.5" y1={p} x2="4.5" y2={p} /><line x1="15.5" y1={p} x2="18.5" y2={p} />
-        </g>
-      ))}
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent)" strokeWidth="1.8" aria-hidden="true">
+      <rect x="5" y="5" width="14" height="14" rx="3" />
+      <rect x="9" y="9" width="6" height="6" rx="1" />
+      <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
     </svg>
   );
 }

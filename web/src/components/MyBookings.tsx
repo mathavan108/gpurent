@@ -11,7 +11,7 @@ const STATUS: Record<BookingStatus, [string, string]> = {
   starting: ["Starting", "border-warn/30 bg-warn/5 text-warn"],
   running: ["Running", "border-go/30 bg-go/5 text-go"],
   ended: ["Ended", "border-line text-muted"],
-  failed: ["Failed · refund pending", "border-red-200 bg-red-50 text-red-700"],
+  failed: ["Failed · refund pending", "border-danger/30 bg-danger/10 text-danger"],
   refunded: ["Refunded", "border-line text-muted"],
   expired: ["Not paid", "border-line text-muted"],
 };
@@ -41,7 +41,7 @@ export function MyBookings() {
       </p>
     );
   }
-  if (error) return <p className="text-red-700">{error}</p>;
+  if (error) return <p className="text-danger">{error}</p>;
   if (!bookings) return <p className="text-muted">Loading…</p>;
   if (bookings.length === 0) {
     return (
@@ -49,7 +49,7 @@ export function MyBookings() {
         <p className="font-medium">No bookings yet.</p>
         <p className="mt-1 text-muted">
           When you rent a GPU it shows up here, with the notebook link and your saved files.{" "}
-          <Link href="/" className="text-ink underline underline-offset-2">Find a GPU</Link>
+          <Link href="/gpus" className="text-ink underline underline-offset-2">Find a GPU</Link>
         </p>
       </div>
     );

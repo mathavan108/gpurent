@@ -59,7 +59,7 @@ export function BookingDetail() {
   if (!session) {
     return <p className="text-muted"><Link href="/login" className="text-ink underline underline-offset-2">Log in</Link> to see this booking.</p>;
   }
-  if (error && !booking) return <p className="text-red-700">{error}</p>;
+  if (error && !booking) return <p className="text-danger">{error}</p>;
   if (!booking || now === null) return <p className="text-muted">Loading…</p>;
 
   async function run(action: () => Promise<unknown>) {
@@ -145,7 +145,7 @@ export function BookingDetail() {
         <>
           {msLeft <= 10 * 60_000 && (
             <div className={`rounded-lg border px-4 py-3 text-sm ${
-              msLeft <= 5 * 60_000 ? "border-red-200 bg-red-50 text-red-800" : "border-warn/30 bg-warn/5 text-warn"
+              msLeft <= 5 * 60_000 ? "border-danger/30 bg-danger/10 text-danger" : "border-warn/30 bg-warn/5 text-warn"
             }`} role="status">
               <b>{msLeft <= 5 * 60_000 ? "Under 5 minutes left." : "Under 10 minutes left."}</b>{" "}
               Save your work or add an hour. Files in /workspace are saved automatically at the end.
@@ -186,7 +186,7 @@ export function BookingDetail() {
           <RefundInfo b={b} />
           <div className="mt-5 flex flex-wrap gap-3">
             <button disabled={busy} onClick={download} className="btn-primary">Download my files (.tar.gz)</button>
-            <Link href="/" className="btn-secondary">Book again</Link>
+            <Link href="/gpus" className="btn-secondary">Book again</Link>
           </div>
         </div>
       )}
@@ -207,11 +207,11 @@ export function BookingDetail() {
       {b.status === "expired" && (
         <div className="card p-6 text-sm">
           <p className="font-medium">Not paid in time, so this booking was cancelled.</p>
-          <p className="mt-1 text-muted">Nothing was charged. <Link href="/" className="text-ink underline underline-offset-2">Pick a GPU again</Link></p>
+          <p className="mt-1 text-muted">Nothing was charged. <Link href="/gpus" className="text-ink underline underline-offset-2">Pick a GPU again</Link></p>
         </div>
       )}
 
-      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
     </div>
   );
 }

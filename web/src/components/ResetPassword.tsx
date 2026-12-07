@@ -35,7 +35,7 @@ export function ResetPassword() {
     const { error } = await supabase!.auth.updateUser({ password });
     setBusy(false);
     if (error) return setMessage(friendly(error.message));
-    router.push("/");
+    router.push("/gpus");
   }
 
   return (
@@ -50,7 +50,7 @@ export function ResetPassword() {
                  onChange={(e) => setPassword(e.target.value)} className="input" />
         </div>
         <button disabled={busy} className="btn-primary w-full py-2.5">{busy ? "Saving…" : "Save and log in"}</button>
-        {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
+        {message && <p className="text-sm text-danger" role="alert">{message}</p>}
       </form>
     </div>
   );

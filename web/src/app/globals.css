@@ -1,56 +1,187 @@
 @import "tailwindcss";
 
-/* Our few colours. Use them as bg-paper, text-ink, border-line, text-muted, bg-accent, text-go ... */
+/* Our colours ("Cyber hardware": obsidian, slate and neon green).
+   Use them as bg-paper, bg-surface, text-ink, border-line, text-muted, bg-accent, text-go ... */
 @theme {
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
 
-  --color-paper: #f6f4ef;   /* page background, warm off-white */
-  --color-ink: #1c1b18;     /* text and dark buttons */
-  --color-muted: #6f6a60;   /* secondary text */
-  --color-line: #e2ddd2;    /* borders */
-  --color-accent: #d9480f;  /* saffron: the one colour that says "do this" */
-  --color-go: #2f7d3b;      /* available / online */
-  --color-warn: #b45309;    /* booked / waiting */
+  --color-paper: #090b0e;   /* page background (obsidian) */
+  --color-raised: #0d1015;  /* alternate section background */
+  --color-surface: #13171e; /* cards and panels (deep slate) */
+  --color-ink: #f8fafc;     /* main text */
+  --color-muted: #94a3b8;   /* secondary text */
+  --color-line: #222934;    /* borders */
+  --color-line-strong: #2c3542;
+  --color-accent: #00e599;  /* neon green: the one colour that says "do this" */
+  --color-accent-2: #76b900;
+  --color-go: #00e599;      /* available / online */
+  --color-warn: #f59e0b;    /* booked / waiting */
+  --color-danger: #f87171;  /* errors */
 }
 
+html {
+  scroll-behavior: smooth;
+}
 body {
   @apply bg-paper text-ink;
 }
-
 ::selection {
-  @apply bg-accent text-white;
+  @apply bg-accent text-paper;
+}
+h1, h2, h3 {
+  font-family: var(--font-display);
 }
 
-/* Our own classes (Tailwind 4 "utilities", so they can build on each other) */
+/* ---------- Our own classes (Tailwind 4 "utilities", so they can build on each other) ---------- */
+
+/* Pill button with a light shine that sweeps across on hover */
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors
+  @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-semibold
+    whitespace-nowrap transition duration-200
     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
     disabled:cursor-not-allowed disabled:opacity-50;
-}
-@utility btn-primary {
-  @apply btn bg-ink text-paper hover:bg-black;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -60%;
+    width: 40%;
+    height: 100%;
+    background: rgb(255 255 255 / 0.35);
+    transform: skewX(-20deg);
+    transition: left 0.6s;
+    pointer-events: none;
+  }
+  &:hover:not(:disabled)::after {
+    left: 130%;
+  }
+  &:hover:not(:disabled) {
+    transform: translateY(-3px);
+  }
 }
 @utility btn-accent {
-  @apply btn bg-accent text-white hover:bg-[#c03f0c];
+  @apply btn bg-accent text-paper hover:shadow-[0_14px_40px_-12px_var(--color-accent)];
+}
+@utility btn-primary {
+  @apply btn bg-ink text-paper hover:shadow-[0_14px_40px_-14px_rgb(248_250_252_/_0.6)];
 }
 @utility btn-secondary {
-  @apply btn border border-line bg-white text-ink hover:border-ink;
+  @apply btn border border-line-strong text-ink hover:border-accent hover:bg-accent/10;
 }
 @utility card {
-  @apply rounded-lg border border-line bg-white;
+  @apply rounded-2xl border border-line bg-surface;
+}
+/* card that lifts on hover */
+@utility card-hover {
+  @apply transition duration-300 hover:-translate-y-1.5 hover:border-line-strong hover:shadow-[0_24px_50px_-30px_var(--color-accent)];
 }
 @utility input {
-  @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none
-    placeholder:text-[#a8a296] focus:border-ink;
+  @apply w-full rounded-xl border border-line-strong bg-paper px-4 py-3 text-sm text-ink outline-none transition
+    placeholder:text-[#64748b] hover:border-[#3a4555] focus:border-accent focus:ring-4 focus:ring-accent/15;
 }
 @utility label {
-  @apply mb-1 block text-xs font-medium tracking-wide text-muted uppercase;
+  @apply mb-1.5 block text-xs font-medium text-muted;
 }
 /* small status pill with a dot */
 @utility tag {
-  @apply inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap;
+  @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
 }
 @utility dot {
   @apply inline-block h-1.5 w-1.5 rounded-full bg-current;
+}
+/* filter chip; add chip-on when selected */
+@utility chip {
+  @apply cursor-pointer rounded-full border border-line-strong px-4 py-2 text-sm text-muted transition duration-200
+    hover:-translate-y-0.5 hover:border-accent hover:text-ink;
+}
+@utility chip-on {
+  @apply border-accent bg-accent font-semibold text-paper hover:text-paper;
+}
+/* underline that slides in from the left on hover */
+@utility navlink {
+  @apply relative text-sm text-muted transition-colors hover:text-ink;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -6px;
+    height: 2px;
+    width: 100%;
+    background: var(--color-accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s;
+  }
+  &:hover::after,
+  &[aria-current="page"]::after {
+    transform: scaleX(1);
+  }
+  &[aria-current="page"] {
+    @apply text-ink;
+  }
+}
+
+/* ---------- Animations ---------- */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.enter { animation: rise 0.5s ease both; }
+
+@keyframes float {
+  to { transform: translate(60px, 40px) scale(1.15); }
+}
+/* soft glowing circle behind the home page hero */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  pointer-events: none;
+  animation: float 14s ease-in-out infinite alternate;
+}
+
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+.marquee { display: flex; gap: 56px; width: max-content; animation: marquee 30s linear infinite; }
+.marquee-wrap:hover .marquee { animation-play-state: paused; }
+
+/* Scroll effects: only in browsers that support scroll-driven animations (Chrome, Edge).
+   Elsewhere everything simply shows without moving. */
+.scroll-progress {
+  position: fixed; top: 0; left: 0; z-index: 50; height: 3px; width: 100%;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-accent-2));
+  transform-origin: 0 50%; transform: scaleX(0);
+}
+.hscroll-track { display: flex; gap: 20px; overflow-x: auto; padding: 0 20px 8px; }
+
+@keyframes grow { to { transform: scaleX(1); } }
+@keyframes reveal { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+@keyframes hero-out { to { opacity: 0; transform: translateY(-80px) scale(0.94); filter: blur(6px); } }
+@keyframes tilt {
+  from { transform: perspective(1000px) rotateX(22deg) scale(0.92); opacity: 0.4; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes light-up { 0%, 100% { opacity: 0.3; transform: scale(0.97); } 35%, 65% { opacity: 1; transform: none; } }
+@keyframes zoom-in { from { transform: scale(0.88); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide-left { to { transform: translateX(calc(-100% + 100vw - 40px)); } }
+
+@supports (animation-timeline: view()) {
+  .scroll-progress { animation: grow linear both; animation-timeline: scroll(root); }
+  .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+  .hero-out { animation: hero-out linear both; animation-timeline: view(); animation-range: exit 0% exit 90%; }
+  .tilt-in { animation: tilt linear both; animation-timeline: view(); animation-range: entry 20% cover 50%; }
+  .light-up { animation: light-up linear both; animation-timeline: view(); animation-range: cover 20% cover 80%; }
+  .zoom-in { animation: zoom-in linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+  /* "What you can build": the section stays put while the cards slide sideways */
+  .hscroll { height: 220vh; view-timeline-name: --hscroll; }
+  .hscroll-sticky { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+  .hscroll-track { overflow: visible; animation: slide-left linear both; animation-timeline: --hscroll; animation-range: contain 0% contain 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

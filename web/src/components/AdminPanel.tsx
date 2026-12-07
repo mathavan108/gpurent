@@ -39,7 +39,7 @@ export function AdminPanel() {
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold tracking-tight">Hosts</h2>
@@ -74,7 +74,7 @@ export function AdminPanel() {
                       {!h.approved && <span className="ml-1 font-medium text-warn">· needs approval</span>}
                       {!h.accepting && <span className="ml-1 text-muted">· paused</span>}
                     </td>
-                    <td className={`px-3 py-2 ${badRate ? "font-semibold text-red-700" : ""}`}>
+                    <td className={`px-3 py-2 ${badRate ? "font-semibold text-danger" : ""}`}>
                       {h.host_failures_30d} of {h.bookings_30d}
                     </td>
                     <td className="space-x-2 whitespace-nowrap px-3 py-2">
@@ -91,7 +91,7 @@ export function AdminPanel() {
                         <button
                           onClick={() => window.confirm(`Disable ${h.name}? Its agent is refused and running rentals get moved or refunded.`)
                             && act(`/admin/hosts/${h.id}/disable`)}
-                          className="btn-secondary py-1 text-xs text-red-700"
+                          className="btn-secondary py-1 text-xs text-danger"
                         >
                           Disable
                         </button>
@@ -187,7 +187,7 @@ function AdminBookings() {
           {STATUS_FILTERS.map((s) => <option key={s} value={s}>{s === "" ? "All statuses" : s.replace("_", " ")}</option>)}
         </select>
       </div>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-paper text-left text-muted">
