@@ -3,6 +3,7 @@ from fastapi import APIRouter
 
 from app import db
 from app.billing import now
+from app.config import settings
 
 router = APIRouter()
 
