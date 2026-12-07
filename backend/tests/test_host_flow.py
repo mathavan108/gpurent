@@ -1,0 +1,116 @@
+"""Host self-service + admin approval, against the real local database.
+Logins are faked by overriding current_user (no Supabase needed).
+Run:  docker compose exec backend pytest -q tests/test_host_flow.py
+"""
+import uuid
+
+import pytest
+from fastapi import Request
+from fastapi.testclient import TestClient
+
+from app import db
+from app.auth import User, current_user
+from app.main import app
+
+RUN = uuid.uuid4().hex[:6]
+USERS = {
+    "owner": User(str(uuid.uuid4()), f"owner-{RUN}@test.dev", False),
+    "renter": User(str(uuid.uuid4()), f"renter-{RUN}@test.dev", False),
+    "admin": User(str(uuid.uuid4()), f"admin-{RUN}@test.dev", True),
+}
+
+
+def fake_user(request: Request) -> User:
+    return USERS[request.headers["x-test-user"]]
+
+
+@pytest.fixture(scope="module")
+def client():
+    db.pool.open(wait=True)
+    with db.transaction() as cur:
+        for u in USERS.values():
+            cur.execute("insert into users (id, email, is_admin) values (%s, %s, %s)",
+                        (u.id, u.email, u.is_admin))
+    app.dependency_overrides[current_user] = fake_user
+    yield TestClient(app)  # not used as a context manager: the scheduler doesn't start
+    app.dependency_overrides.clear()
+    with db.transaction() as cur:  # clean up everything this test made
+        ids = [u.id for u in USERS.values()]
+        cur.execute("delete from gpus where host_id in (select id from hosts where owner_id = any(%s))", (ids,))
+        cur.execute("delete from hosts where owner_id = any(%s)", (ids,))
+        cur.execute("delete from users where id = any(%s)", (ids,))
+
+
+def as_(who: str) -> dict:
+    return {"x-test-user": who}
+
+
+def listed(client, gpu_id) -> bool:
+    return any(g["id"] == gpu_id for g in client.get("/gpus").json()["gpus"])
+
+
+def test_host_signup_approval_and_controls(client):
+    # 1. Owner adds a machine and gets the agent key once
+    r = client.post("/host/machines", headers=as_("owner"),
+                    json={"name": f"laptop-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 20})
+    assert r.status_code == 200, r.text
+    host_id, key = r.json()["machine"]["id"], r.json()["host_secret_key"]
+    assert key.startswith("hk_")
+
+    # Bad input is refused
+    assert client.post("/host/machines", headers=as_("owner"), json={
+        "name": f"laptop-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 20}).status_code == 409
+    assert client.post("/host/machines", headers=as_("owner"), json={
+        "name": "Bad Name!", "upi_id": "owner@okaxis", "price_rupees": 20}).status_code == 400
+    assert client.post("/host/machines", headers=as_("owner"), json={
+        "name": f"x-{RUN}", "upi_id": "not-a-upi", "price_rupees": 20}).status_code == 400
+
+    # 2. Agent connects: its GPU appears at the host's price, but is hidden until approved
+    r = client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {key}"},
+                    json={"mode": "fake", "gpus": [{"index": 0, "model": "RTX 3060", "vram_gb": 6}]})
+    assert r.status_code == 200, r.text
+    gpu = client.get("/host/machines", headers=as_("owner")).json()["machines"][0]["gpus"][0]
+    assert gpu["price_per_hour_paise"] == 2000
+    assert not listed(client, gpu["id"])
+    r = client.post("/bookings", headers=as_("renter"), json={"gpu_id": gpu["id"], "hours": 1})
+    assert r.status_code == 404  # not approved yet
+
+    # 3. Only admins can approve
+    assert client.get("/admin/hosts", headers=as_("owner")).status_code == 403
+    hosts = client.get("/admin/hosts", headers=as_("admin")).json()["hosts"]
+    assert any(h["id"] == host_id and not h["approved"] for h in hosts)
+    assert client.post(f"/admin/hosts/{host_id}/approve", headers=as_("admin")).status_code == 200
+    assert listed(client, gpu["id"])
+
+    # 4. Price limits
+    assert client.patch(f"/host/gpus/{gpu['id']}", headers=as_("owner"),
+                        json={"price_rupees": 1000}).status_code == 400
+    assert client.patch(f"/host/gpus/{gpu['id']}", headers=as_("owner"),
+                        json={"price_rupees": 18}).status_code == 200
+    assert client.patch(f"/host/gpus/{gpu['id']}", headers=as_("renter"),
+                        json={"price_rupees": 5}).status_code == 404  # not their GPU
+
+    # 5. Owner can't rent their own GPU
+    r = client.post("/bookings", headers=as_("owner"), json={"gpu_id": gpu["id"], "hours": 1})
+    assert r.status_code == 409
+
+    # 6. Pause hides it, resume shows it again
+    client.patch(f"/host/machines/{host_id}", headers=as_("owner"), json={"accepting": False})
+    assert not listed(client, gpu["id"])
+    client.patch(f"/host/machines/{host_id}", headers=as_("owner"), json={"accepting": True})
+    assert listed(client, gpu["id"])
+
+    # 7. New key: the old one stops working
+    new = client.post(f"/host/machines/{host_id}/new-key", headers=as_("owner")).json()["host_secret_key"]
+    hb = {"mode": "fake", "gpus": []}
+    assert client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {key}"}, json=hb).status_code == 401
+    assert client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {new}"}, json=hb).status_code == 200
+
+    # 8. Earnings page works for a host with no rentals yet
+    e = client.get("/host/earnings", headers=as_("owner")).json()
+    assert e["totals"]["earned_paise"] == 0 and e["host_share_percent"] == 65
+
+    # 9. Disable: hidden and the agent is refused
+    client.post(f"/admin/hosts/{host_id}/disable", headers=as_("admin"))
+    assert not listed(client, gpu["id"])
+    assert client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {new}"}, json=hb).status_code == 403

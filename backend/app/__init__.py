@@ -1,0 +1,1 @@
+"""GPU rental backend (FastAPI)."""

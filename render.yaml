@@ -1,0 +1,51 @@
+# Render "Blueprint": tells Render how to run the backend API (no Docker needed).
+# Render reads this file from the GitHub repo: Dashboard -> New -> Blueprint -> pick the repo.
+# Values marked `sync: false` are secrets: Render asks you to type them in; they are never in git.
+services:
+  - type: web
+    name: gpurent-api
+    runtime: python
+    rootDir: backend
+    plan: free              # free instances sleep after 15 min without requests (agents' heartbeats keep it awake)
+    region: singapore       # closest Render region to India
+    buildCommand: pip install -r requirements.txt
+    # Create / update database tables, then start the API on the port Render gives us
+    startCommand: python -m app.migrate && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      # --- secrets: typed into Render, never committed ---
+      - key: DATABASE_URL            # Supabase -> Connect -> Session pooler
+        sync: false
+      - key: SUPABASE_SERVICE_KEY    # Supabase secret key (sb_secret_...)
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: CORS_ORIGINS            # your Vercel address, e.g. https://gpurent.vercel.app
+        sync: false
+      # --- not secret ---
+      - key: SUPABASE_URL
+        value: https://keghtidtbxfaukdniuev.supabase.co
+      - key: STORAGE_BUCKET
+        value: workspaces
+      - key: PAYMENTS_MODE
+        value: razorpay
+      - key: RAZORPAY_KEY_ID
+        value: rzp_test_U8pEZpRKEvXLdK
+      - key: HOST_SHARE_PERCENT
+        value: "65"
+      - key: HOUR_SECONDS
+        value: "3600"                # real hours
+      - key: PENDING_PAYMENT_MINUTES
+        value: "15"
+      - key: HOST_OFFLINE_SECONDS
+        value: "90"
+      - key: LAUNCH_TIMEOUT_MINUTES
+        value: "5"
+      - key: MIN_PRICE_RUPEES
+        value: "5"
+      - key: MAX_PRICE_RUPEES
+        value: "100"

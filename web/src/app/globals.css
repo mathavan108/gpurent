@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Reusable button styles */
+@layer components {
+  .btn-primary {
+    @apply inline-block rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-block rounded-md border border-slate-300 bg-white px-4 py-2 font-medium hover:border-slate-500 disabled:opacity-50;
+  }
+}

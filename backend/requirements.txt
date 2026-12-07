@@ -1,0 +1,9 @@
+fastapi>=0.115,<1           # web framework for the API
+uvicorn[standard]>=0.30,<1  # server that runs FastAPI
+psycopg[binary]>=3.2,<4     # PostgreSQL driver
+psycopg-pool>=3.2,<4        # reuse database connections
+PyJWT[crypto]>=2.9,<3       # check Supabase login tokens
+requests>=2.32,<3           # call Razorpay and Supabase Storage
+python-dotenv>=1.0,<2       # read .env
+pytest>=8,<9                # tests
+httpx2                      # needed by FastAPI's TestClient in the API tests

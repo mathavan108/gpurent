@@ -1,0 +1,16 @@
+# Re-applies the "no email ports from containers" rule after every reboot / Docker restart.
+#   sudo cp agent/deploy/gpurent-firewall.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now gpurent-firewall
+[Unit]
+Description=Block SMTP ports for GPU rental containers
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/gpurent/scripts/block-smtp.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target docker.service

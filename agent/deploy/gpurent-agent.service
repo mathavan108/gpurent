@@ -1,0 +1,20 @@
+# systemd service: keeps the agent running on the GPU host and restarts it after crashes/reboots.
+# Install (see docs/gpu-host-setup.md):
+#   sudo cp agent/deploy/gpurent-agent.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now gpurent-agent
+#   journalctl -u gpurent-agent -f        # live logs
+[Unit]
+Description=GPU rental host agent
+After=network-online.target docker.service gpurent-firewall.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+User=gpurent
+WorkingDirectory=/opt/gpurent/agent
+ExecStart=/opt/gpurent/agent/.venv/bin/python -m agent --env /opt/gpurent/agent/.env
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

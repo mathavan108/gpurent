@@ -2,67 +2,100 @@
 
 Students in India rent a GPU by the hour and get a private Jupyter notebook in the browser.
 The owner is a student: explain what each part does, give exact commands, prefer simple readable
-code with short comments. Work milestone by milestone; after each one give test steps and STOP
-until the user says "next".
+code with short comments. All 7 milestones are built; see docs/LEARNING-GUIDE.md for the tour.
 
 ## Product rules
 - Renter picks a GPU, chooses 1, 2 or 4 hours, pays upfront with UPI via Razorpay (TEST mode only).
 - No wallet. Price = price_per_hour × hours (e.g. 2 h × ₹15 = ₹30).
-- The clock starts when the notebook is READY, not at payment.
-- Countdown in the UI, warnings at 10 and 5 min left, "Extend 1 hour" button = another payment.
-- At end time: save files, stop the container automatically.
-- Host offline or launch fails after payment → automatic refund of unused time (Razorpay refund API).
-- Revenue split: **host 65%, platform 35%**. Host payouts are manual weekly UPI — just record them.
-- One GPU = one active booking at a time (no double booking).
+- The clock starts when the notebook is READY (agent reports "running"), not at payment.
+- Countdown in the UI, warnings at 10 and 5 min left, "Extend 1 hour" = another payment.
+- At end time: agent saves /workspace, stops the containers.
+- Launch fails / host offline after payment → automatic refund of unused time.
+- Revenue split: **host 65%, platform 35%** (HOST_SHARE_PERCENT, saved per booking).
+- Host payouts: manual weekly UPI, recorded with `python -m app.cli record-payout`.
+- One GPU = one active booking (partial unique index `one_active_booking_per_gpu`).
 
-## Repo layout
+## Two sides of the marketplace
+- Renters: `/` GPU list → book → `/bookings/[id]`.
+- Hosts: `/host` "Rent out your GPU": add machine (agent key shown once), status, price within
+  MIN/MAX_PRICE_RUPEES, pause, new key, earnings + payouts. Agent heartbeat auto-creates the GPU row.
+- New hosts have `approved=false` and are hidden until an admin approves on `/admin`
+  (hosts list with 30-day host-failure count, approve/disable, record UPI payouts).
+- `accepting=false` (paused) hides a host from new bookings; running rentals continue.
+- Owners can't rent their own GPU. Make an admin: `python -m app.cli make-admin --email ...`.
+
+## Layout
 ```
-agent/      Python host agent: heartbeat (30s), poll jobs, start/stop Docker containers,
-            open cloudflared tunnel, report link + status. Has a fake/CPU mode.
-backend/    FastAPI + Supabase Postgres + Supabase Auth. Booking API + agent API
-            (agents authenticate with a per-host secret key).
-web/        Next.js (App Router, TypeScript, Tailwind), deployed to Vercel later.
-templates/  Docker images renters get. jupyter-cpu now; jupyter-cuda in M7; Ollama/ComfyUI later.
-scripts/    Helper shell scripts (run them inside WSL).
+agent/       Python host agent (runs in Docker in dev, systemd on the GPU host)
+  agent/main.py        reconcile loop: heartbeat, jobs, start/stop, autosave
+  agent/containers.py  Docker: notebook + cloudflared + private network per booking
+  deploy/              systemd units for the GPU host
+backend/     FastAPI + Postgres (Supabase in prod)
+  migrations/*.sql     schema, applied by `python -m app.migrate`
+  app/billing.py       booking life cycle + all money rules (paid, fail, refund, settle)
+  app/scheduler.py     every 10 s: expire unpaid, host offline, failover, timeouts, refunds
+  app/routes/          public (/gpus), bookings (renter), agent (/agent/*), webhooks,
+                       host (/host/*, machine owners), admin (/admin/*, is_admin only)
+  app/payouts.py       owed / record payout (used by admin API and CLI)
+  app/cli.py           make-admin, create-host, list, payouts, record-payout
+  scripts/e2e.py       end-to-end test acting as a renter (fake payments)
+web/         Next.js 16 App Router + Tailwind; client components, Supabase Auth in browser
+templates/   jupyter-cpu (dev/fake), jupyter-cuda (RTX 3060)
+scripts/     M1 demo scripts, failover-test.sh, block-smtp.sh
+docs/        LEARNING-GUIDE.md, going-live.md, gpu-host-setup.md
 ```
 
-## Dev environment
-- All development on a Windows laptop with WSL2 Ubuntu + Docker Desktop (no GPU).
-  Repo lives at C:\folder1 = /mnt/c/folder1 in WSL. Run shell scripts from WSL.
-- Production host later: RTX 3060 laptop (6 GB VRAM), Ubuntu + NVIDIA Container Toolkit.
-- Fake mode: agent uses the CPU Jupyter image and reports fake GPU info "RTX 3060, 6GB".
-  Must be able to run two agent instances on one machine to test failover.
+## Dev environment (Windows + WSL2 + Docker Desktop)
+- Repo at C:\folder1 (= /mnt/c/folder1 in WSL). WSL Ubuntu has no pip/venv and no sudo for
+  Claude, so Python services run in Docker Compose: `docker compose up -d --build`.
+- Web runs on Windows Node: `cd web; npm run dev` (http://localhost:3000).
+- backend/.env (git-ignored, holds the owner's secrets: don't read it): connected to Supabase
+  project keghtidtbxfaukdniuev (Auth with ES256/JWKS + Storage; DB is still local Postgres) and
+  Razorpay TEST mode. scripts/e2e.py can't mint tokens with ES256; API tests override
+  current_user instead (tests/test_host_flow.py). scripts/storage_check.py, razorpay_check.py,
+  scripts/webhook-tunnel.sh (temporary public URL for the Razorpay webhook).
+- agent/.env.host1 and .env.host2 (git-ignored) hold the two dev host keys.
+- Tests: `docker compose exec backend pytest -q`, `... python -m scripts.e2e full`,
+  `bash scripts/failover-test.sh`, `docker compose exec -T agent1 python - < agent/dev/snapshot_check.py`.
+- web/AGENTS.md: Next 16 differs from older versions; read node_modules/next/dist/docs before
+  changing web code. cacheComponents is on: client hooks (useParams/useSearchParams) need Suspense.
 
-## Data model (planned for M3)
-- Money is stored as integer **paise** (₹15 = 1500). Never floats.
-- users (Supabase Auth), hosts (owner, name, secret_key_hash, last_seen, status),
-  gpus (host, model, vram_gb, price_per_hour_paise, status),
-  bookings (renter, gpu, hours, amount_paise, host_share_paise, platform_fee_paise,
-  status: pending_payment/paid/starting/running/ended/refunded/failed,
-  start_time, end_time, notebook_url, session_token, razorpay_order_id,
-  razorpay_payment_id, refund_id),
-  booking_extensions (booking, hours, amount_paise, razorpay ids, status) — each extension is its own payment,
-  payouts (host, amount_paise, period, upi_reference).
-- Save host/platform split on each booking so changing the % later doesn't rewrite history.
-- Enforce one active booking per GPU in the database (partial unique index), not just in code.
+## Key design decisions
+- Money in integer paise. `payments` table holds every Razorpay order (booking + each extension);
+  `refunds` table every refund. Booking keeps totals: total_paid, refund_due, refunded.
+- Statuses: pending_payment → paid → starting → running → ended; failed (refund due) → refunded;
+  pending_payment → expired after PENDING_PAYMENT_MINUTES.
+- Payment confirmed by checkout signature + Razorpay API fetch, OR webhook; `mark_paid` is idempotent.
+- Refunds are "due" amounts processed by the scheduler, so failures retry automatically.
+- Failover: booking on an offline host moves to a free GPU with ≥ VRAM and ≤ price; running
+  bookings keep end_time + lost minutes and restore the last /workspace snapshot. No free GPU →
+  fail + refund unused time.
+- Agent is stateless: compares backend's wanted bookings with labelled local containers.
+  Only the booking's current host may upload snapshots.
+- Fake modes for dev: AGENT_MODE=fake (CPU image, "RTX 3060, 6GB"), PAYMENTS_MODE=fake.
 
 ## Container security rules (every renter container)
-- Never `--privileged`, no host folder mounts, run as non-root (uid 1000).
-- `--cap-drop ALL`, `--security-opt no-new-privileges`.
-- Limits: memory, CPU, pids; disk limit on the real Ubuntu host (`--storage-opt` doesn't work on Docker Desktop).
-- Random Jupyter token per booking (passed via JUPYTER_TOKEN env var).
-- Block outgoing TCP 25/465/587 (scripts/block-smtp.sh, DOCKER-USER iptables chain on the Ubuntu host).
-- No ports published on the host; only the cloudflared container on the same private Docker network reaches Jupyter.
-- Stop the container at end_time.
+Non-root uid 1000, `--cap-drop ALL`, no-new-privileges, memory/CPU/pids/shm limits, disk limit
+via CONTAINER_DISK on XFS hosts, random token per booking, no published ports, no host mounts,
+SMTP ports blocked via DOCKER-USER (gpu host), stopped at end_time.
 
 ## Secrets
-Keep in `.env` files (git-ignored). Commit only `.env.example` with placeholders.
+Real values only in git-ignored .env files; commit .env.example files with placeholders.
 
-## Milestones (in order)
-1. Repo scaffold, CLAUDE.md, README; CPU Jupyter container with token exposed via cloudflared. ← done
-2. Host agent v1 (fake mode): heartbeat, poll jobs, start/stop container, report link.
-3. Backend + Supabase schema; booking API; agent API (per-host secret key).
-4. Web: login, GPU list (Available / Booked until HH:MM), choose hours, booking page with link + countdown.
-5. Razorpay test payments: order → checkout → signature + webhook verify → launch. Auto-stop, extend, auto refunds.
-6. Reliability: auto-save /workspace every 5 min (R2 or Supabase Storage), host offline detection, refund unused time, 2-agent failover test.
-7. GPU mode for RTX 3060: Ubuntu + NVIDIA Container Toolkit guide + CUDA template.
+## Status (2026-12-07) and next steps
+Done + tested locally: all 7 milestones, host self-service (/host) and admin (/admin),
+9 backend tests pass, a real Razorpay TEST payment ran end to end, Supabase Storage tested.
+Only Milestone 1 is committed in git; everything else is uncommitted until the owner says commit.
+Next, in order:
+1. Owner: turn off "Confirm email" in Supabase (built-in mailer only emails team members),
+   re-sign-up, run `make-admin`, try /host and /admin logged in; optionally add Razorpay webhook.
+2. Deploy: private GitHub repo, DB to Supabase Postgres (session pooler URL), backend on an
+   always-on host (Render/Railway/VPS), web on Vercel, HOUR_SECONDS=3600, update URLs.
+3. Real RTX 3060 host via docs/gpu-host-setup.md; retire fake hosts host-1/host-2.
+4. Before live money: domain + SMTP (Resend/Brevo), Terms/Privacy/Refund/Contact pages,
+   Razorpay KYC + live keys, GST advice, acceptable-use rule.
+Optional later: host pairing code + one-line installer, Ollama/ComfyUI templates, email notifications.
+
+## Still needs the owner
+Supabase project keys, Razorpay test keys + webhook, backend hosting, Vercel deploy,
+setting up the 3060 host (docs/going-live.md, docs/gpu-host-setup.md).
