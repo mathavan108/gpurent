@@ -20,6 +20,7 @@ UPI_RE = re.compile(r"^[\w.\-]{2,256}@[a-zA-Z]{2,64}$")
 
 
 class NewMachine(BaseModel):
+    owner_name: str          # host's full name: only admins see it, never renters
     name: str
     upi_id: str
     price_rupees: float
@@ -41,6 +42,13 @@ def _check_price(rupees: float) -> int:
         raise HTTPException(400, f"Price must be between ₹{settings.min_price_paise // 100} "
                                  f"and ₹{settings.max_price_paise // 100} per hour")
     return paise
+
+
+def _check_owner_name(owner_name: str) -> str:
+    owner_name = " ".join(owner_name.split())   # trim and squash extra spaces
+    if not 2 <= len(owner_name) <= 80:
+        raise HTTPException(400, "Please enter your full name (2-80 characters)")
+    return owner_name
 
 
 def _check_upi(upi_id: str) -> str:
@@ -92,14 +100,16 @@ def add_machine(body: NewMachine, user: User = Depends(current_user)):
     name = body.name.strip().lower()
     if not NAME_RE.match(name):
         raise HTTPException(400, "Name: 3-30 characters, lowercase letters, digits and '-'")
+    owner_name = _check_owner_name(body.owner_name)
     upi = _check_upi(body.upi_id)
     price = _check_price(body.price_rupees)
     secret, secret_hash = new_host_key()
     try:
         with db.transaction() as cur:
-            cur.execute("""insert into hosts (owner_id, name, secret_key_hash, upi_id, default_price_paise)
-                           values (%s, %s, %s, %s, %s) returning id, name""",
-                        (user.id, name, secret_hash, upi, price))
+            cur.execute("""insert into hosts (owner_id, owner_name, name, secret_key_hash, upi_id,
+                                              default_price_paise)
+                           values (%s, %s, %s, %s, %s, %s) returning id, name""",
+                        (user.id, owner_name, name, secret_hash, upi, price))
             host = cur.fetchone()
     except UniqueViolation:
         raise HTTPException(409, "That machine name is taken, pick another")

@@ -55,18 +55,20 @@ def listed(client, gpu_id) -> bool:
 def test_host_signup_approval_and_controls(client):
     # 1. Owner adds a machine and gets the agent key once
     r = client.post("/host/machines", headers=as_("owner"),
-                    json={"name": f"laptop-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 20})
+                    json={"owner_name": "Test Owner", "name": f"laptop-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 20})
     assert r.status_code == 200, r.text
     host_id, key = r.json()["machine"]["id"], r.json()["host_secret_key"]
     assert key.startswith("hk_")
 
     # Bad input is refused
     assert client.post("/host/machines", headers=as_("owner"), json={
-        "name": f"laptop-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 20}).status_code == 409
+        "owner_name": "Test Owner", "name": f"laptop-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 20}).status_code == 409
     assert client.post("/host/machines", headers=as_("owner"), json={
-        "name": "Bad Name!", "upi_id": "owner@okaxis", "price_rupees": 20}).status_code == 400
+        "owner_name": "Test Owner", "name": "Bad Name!", "upi_id": "owner@okaxis", "price_rupees": 20}).status_code == 400
     assert client.post("/host/machines", headers=as_("owner"), json={
-        "name": f"x-{RUN}", "upi_id": "not-a-upi", "price_rupees": 20}).status_code == 400
+        "owner_name": " ", "name": f"y-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 20}).status_code == 400
+    assert client.post("/host/machines", headers=as_("owner"), json={
+        "owner_name": "Test Owner", "name": f"x-{RUN}", "upi_id": "not-a-upi", "price_rupees": 20}).status_code == 400
 
     # 2. Agent connects: its GPU appears at the host's price, but is hidden until approved
     r = client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {key}"},
@@ -82,8 +84,11 @@ def test_host_signup_approval_and_controls(client):
     assert client.get("/admin/hosts", headers=as_("owner")).status_code == 403
     hosts = client.get("/admin/hosts", headers=as_("admin")).json()["hosts"]
     assert any(h["id"] == host_id and not h["approved"] for h in hosts)
+    # admins see the owner's full name; renters never do
+    assert any(h["id"] == host_id and h["owner_name"] == "Test Owner" for h in hosts)
     assert client.post(f"/admin/hosts/{host_id}/approve", headers=as_("admin")).status_code == 200
     assert listed(client, gpu["id"])
+    assert "Test Owner" not in client.get("/gpus").text
 
     # 4. Price limits
     assert client.patch(f"/host/gpus/{gpu['id']}", headers=as_("owner"),
@@ -121,7 +126,7 @@ def test_host_signup_approval_and_controls(client):
 
 def test_edit_remove_and_admin_bookings(client):
     r = client.post("/host/machines", headers=as_("owner"),
-                    json={"name": f"desk-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 15})
+                    json={"owner_name": "Test Owner", "name": f"desk-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 15})
     host_id, key = r.json()["machine"]["id"], r.json()["host_secret_key"]
     hb = {"mode": "fake", "gpus": [{"index": 0, "model": "RTX 3050", "vram_gb": 4}]}
     client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {key}"}, json=hb)
@@ -132,7 +137,7 @@ def test_edit_remove_and_admin_bookings(client):
     assert client.patch(m, headers=as_("owner"), json={"name": f"desk2-{RUN}", "upi_id": "new@ybl"}).status_code == 200
     mine = client.get("/host/machines", headers=as_("owner")).json()["machines"]
     assert any(x["name"] == f"desk2-{RUN}" and x["upi_id"] == "new@ybl" for x in mine)
-    assert client.patch(m, headers=as_("owner"), json={"name": f"laptop-{RUN}"}).status_code == 409  # taken
+    assert client.patch(m, headers=as_("owner"), json={"owner_name": "Test Owner", "name": f"laptop-{RUN}"}).status_code == 409  # taken
     assert client.patch(m, headers=as_("owner"), json={"name": "No Spaces"}).status_code == 400
     assert client.patch(m, headers=as_("renter"), json={"upi_id": "x@ybl"}).status_code == 404
 
@@ -158,5 +163,5 @@ def test_edit_remove_and_admin_bookings(client):
     assert client.post("/agent/heartbeat", headers={"Authorization": f"Bearer {key}"}, json=hb).status_code in (401, 403)
     # ...and its name can be used again
     r = client.post("/host/machines", headers=as_("owner"),
-                    json={"name": f"desk2-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 15})
+                    json={"owner_name": "Test Owner", "name": f"desk2-{RUN}", "upi_id": "owner@okaxis", "price_rupees": 15})
     assert r.status_code == 200, r.text

@@ -63,8 +63,8 @@ export function AdminPanel() {
                       <div className="text-xs text-muted">{h.mode ?? "-"} · seen {ago(h.last_seen)}</div>
                     </td>
                     <td className="px-3 py-2">
-                      {h.owner_email ?? "(platform)"}
-                      <div className="text-xs text-muted">UPI {h.upi_id ?? "-"}</div>
+                      <b className="text-accent">{h.owner_name ?? "(no name)"}</b>
+                      <div className="text-xs text-muted">{h.owner_email ?? "(platform)"} · UPI {h.upi_id ?? "-"}</div>
                     </td>
                     <td className="px-3 py-2">
                       {g ? `${g.model} ${g.vram_gb} GB · ${rupees(g.price_per_hour_paise)}/h` : "not connected yet"}
@@ -145,6 +145,7 @@ function PayoutRow({ o, until, onPaid, onError }: {
   return (
     <div className="flex flex-wrap items-center gap-3 card p-4 text-sm">
       <span className="font-medium">{o.name}</span>
+      <span className="font-semibold text-accent">{o.owner_name ?? "(no name)"}</span>
       <span className="text-muted">{o.owner_email ?? "(platform)"} · UPI {o.upi_id ?? "not set"}</span>
       <span>{o.bookings} rentals</span>
       <span className="text-base font-semibold">{rupees(o.owed_paise)}</span>

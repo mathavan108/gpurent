@@ -11,7 +11,7 @@ from fastapi import HTTPException
 def owed(cur, until: date, host_id=None) -> list[dict]:
     """Money owed to each host for bookings settled up to and including `until`."""
     cur.execute("""
-        select h.id, h.name, h.upi_id, u.email as owner_email, count(b.id) as bookings,
+        select h.id, h.name, h.upi_id, h.owner_name, u.email as owner_email, count(b.id) as bookings,
                coalesce(sum(b.host_share_paise), 0) as owed_paise
         from hosts h
         join gpus g on g.host_id = h.id
@@ -19,7 +19,7 @@ def owed(cur, until: date, host_id=None) -> list[dict]:
         left join users u on u.id = h.owner_id
         where b.settled_at < %s and b.payout_id is null and b.host_share_paise > 0
           and (%s::uuid is null or h.id = %s::uuid)
-        group by h.id, h.name, h.upi_id, u.email
+        group by h.id, h.name, h.upi_id, h.owner_name, u.email
         order by h.name""", (until + timedelta(days=1), host_id, host_id))
     return cur.fetchall()
 

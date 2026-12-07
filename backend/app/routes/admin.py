@@ -23,7 +23,7 @@ def all_hosts():
     with db.transaction() as cur:
         cur.execute("""
             select h.id, h.name, h.status, h.approved, h.accepting, h.mode, h.upi_id, h.last_seen,
-                   h.created_at, u.email as owner_email,
+                   h.created_at, h.owner_name, u.email as owner_email,
                    (select json_agg(json_build_object('model', g.model, 'vram_gb', g.vram_gb,
                                     'price_per_hour_paise', g.price_per_hour_paise) order by g.gpu_index)
                     from gpus g where g.host_id = h.id) as gpus,

@@ -1,6 +1,6 @@
 "use client";
 // Keeps track of who is logged in (and whether they are an admin) for every page.
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { api, Me } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -33,6 +33,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }
 
+const noSubscribe = () => () => {};
+const LOADING: AuthState = { session: null, me: null, loading: true };
+
 export function useAuth() {
-  return useContext(AuthContext);
+  const state = useContext(AuthContext);
+  // While React is still matching the server HTML ("hydrating"), always say "loading",
+  // like the server did. Otherwise a page that hydrates late sees a different state
+  // and React reports a hydration error.
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  return hydrated ? state : LOADING;
 }

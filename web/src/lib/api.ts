@@ -108,6 +108,7 @@ export interface AdminHost {
   mode: string | null;
   upi_id: string | null;
   last_seen: string | null;
+  owner_name: string | null;   // full name, admins only
   owner_email: string | null;
   gpus: { model: string; vram_gb: number; price_per_hour_paise: number }[] | null;
   bookings_30d: number;
@@ -118,6 +119,7 @@ export interface Owed {
   id: string;
   name: string;
   upi_id: string | null;
+  owner_name: string | null;   // full name, admins only
   owner_email: string | null;
   bookings: number;
   owed_paise: number;
