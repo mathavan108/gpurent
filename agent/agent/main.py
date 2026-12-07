@@ -51,12 +51,21 @@ class Agent:
     def run_forever(self) -> None:
         log.info("agent started: mode=%s gpus=%s backend=%s",
                  self.cfg.mode, self.gpus, self.cfg.backend_url)
+        # Download the notebook images in the background so the first rental starts fast
+        for image in (self.cfg.image, self.cfg.cloudflared_image):
+            self.pool.submit(self._prefetch, image)
         while True:
             try:
                 self.tick()
             except Exception:
                 log.exception("unexpected error in main loop")
             time.sleep(self.cfg.job_poll_seconds)
+
+    def _prefetch(self, image: str) -> None:
+        try:
+            self.docker.ensure_image(image)
+        except Exception as exc:
+            log.warning("could not download %s yet: %s", image, exc)
 
     def tick(self) -> None:
         self._forget_finished_tasks()

@@ -266,29 +266,61 @@ function AddMachine({ config, onAdded }: { config: HostConfig | null; onAdded: (
   );
 }
 
+// One-line installers: the line already contains this machine's key, so the host only pastes it.
+function installLines(name: string, secret: string) {
+  const site = window.location.origin;
+  const agentName = name.toLowerCase().replace(/[^a-z0-9-]/g, "-");
+  return {
+    windows: `$env:GPURENT_API='${API_URL}'; $env:GPURENT_KEY='${secret}'; $env:GPURENT_NAME='${agentName}'; irm ${site}/install-host.ps1 | iex`,
+    linux: `curl -fsSL ${site}/install-host.sh | GPURENT_API='${API_URL}' GPURENT_KEY='${secret}' GPURENT_NAME='${agentName}' GPURENT_SITE='${site}' bash`,
+  };
+}
+
 function KeyPanel({ name, secret, onClose }: { name: string; secret: string; onClose: () => void }) {
-  const env = [
-    `BACKEND_URL=${API_URL}`,
-    `HOST_SECRET_KEY=${secret}`,
-    `AGENT_NAME=${name}`,
-    `AGENT_MODE=gpu`,
-  ].join("\n");
+  const [os, setOs] = useState<"windows" | "linux">("windows");
+  const [copied, setCopied] = useState(false);
+  const line = installLines(name, secret)[os];
+  const copy = () => navigator.clipboard.writeText(line).then(() => setCopied(true));
   return (
     <section className="rounded-xl border-2 border-blue-300 bg-blue-50 p-5">
-      <h2 className="text-lg font-semibold">Agent key for “{name}”</h2>
+      <h2 className="text-lg font-semibold">Connect “{name}”: one line to paste</h2>
       <p className="mt-1 text-sm text-red-700">
-        Copy it now: it is shown only once. Anyone with this key can pretend to be your machine.
+        Copy it now: it contains this machine&apos;s secret key and is shown only once. Don&apos;t share it.
       </p>
-      <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-sm text-slate-100">{env}</pre>
+
+      <div className="mt-3 flex gap-2 text-sm">
+        {(["windows", "linux"] as const).map((o) => (
+          <button key={o} onClick={() => { setOs(o); setCopied(false); }}
+                  className={o === os ? "btn-primary" : "btn-secondary"}>
+            {o === "windows" ? "Windows" : "Ubuntu Linux"}
+          </button>
+        ))}
+      </div>
+
+      <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-slate-700">
+        {os === "windows" ? (
+          <>
+            <li>Install the latest <a className="underline" href="https://www.nvidia.com/Download/index.aspx" target="_blank" rel="noreferrer">NVIDIA driver</a> and{" "}
+              <a className="underline" href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noreferrer">Docker Desktop</a>{" "}
+              (keep the WSL 2 option). Restart, open Docker Desktop once.</li>
+            <li>Open <b>PowerShell</b> (Start menu → type PowerShell), paste this line and press Enter:</li>
+          </>
+        ) : (
+          <>
+            <li>Install the NVIDIA driver, Docker and the NVIDIA Container Toolkit (GPU host guide, steps 2–4).</li>
+            <li>Paste this line into a terminal and press Enter:</li>
+          </>
+        )}
+      </ol>
+      <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-slate-900 p-3 text-xs text-slate-100">{line}</pre>
       <div className="mt-3 flex flex-wrap gap-3">
-        <button onClick={() => navigator.clipboard.writeText(env)} className="btn-primary">Copy</button>
+        <button onClick={copy} className="btn-primary">{copied ? "Copied ✓" : "Copy"}</button>
         <button onClick={onClose} className="btn-secondary">I saved it</button>
       </div>
-      <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-slate-700">
-        <li>Set up the machine with the GPU host guide (Ubuntu, NVIDIA driver, Docker, NVIDIA Container Toolkit).</li>
-        <li>Put the lines above into <code>/opt/gpurent/agent/.env</code> and start the agent service.</li>
-        <li>Your machine shows <b>Online</b> here within a minute, then waits for our approval.</li>
-      </ol>
+      <p className="mt-3 text-sm text-slate-700">
+        It checks the GPU, downloads everything (about 5 GB the first time) and starts the agent.
+        Your GPU is detected automatically and shows <b>Online</b> here, then waits for our approval.
+      </p>
     </section>
   );
 }

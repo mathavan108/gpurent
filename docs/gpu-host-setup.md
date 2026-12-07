@@ -6,6 +6,14 @@ Do the steps in order. Every command runs in a terminal on the 3060 laptop.
 
 > Your Windows dev laptop is not involved here. The host talks to the backend over the internet.
 
+> **Quick way (any host, no code):** on the website open *Rent out your GPU → Add machine*. It shows
+> one line to paste (Windows PowerShell or Linux). That line runs `web/public/install-host.ps1` /
+> `install-host.sh`, which checks the GPU and Docker, downloads the ready-made images that
+> `.github/workflows/images.yml` builds into ghcr.io, and starts the agent container. On Linux you
+> still install the driver, Docker and the NVIDIA Container Toolkit first (steps 2–4 below).
+> Windows hosts (Docker Desktop) can't block e-mail ports and have no disk limit: fine for friends
+> you trust, use this full Ubuntu guide for public hosts.
+
 ---
 
 ## 0. Before you start

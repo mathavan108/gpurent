@@ -57,6 +57,15 @@ class ContainerManager:
             found[c.labels["gpurent.booking"]] = c.status  # "running", "exited", ...
         return found
 
+    def ensure_image(self, image: str) -> None:
+        """Download the image if this host doesn't have it yet (first start, new version)."""
+        try:
+            self.client.images.get(image)
+        except NotFound:
+            log.info("downloading image %s (can take a while the first time)", image)
+            self.client.images.pull(image)
+            log.info("image %s ready", image)
+
     # ---------- start ----------
     def start(self, booking_id: str, token: str, restore_file: str | None = None) -> str:
         """Start notebook + tunnel. Returns the public notebook URL (with token).
@@ -66,9 +75,10 @@ class ContainerManager:
         self.stop(booking_id)  # remove leftovers from an earlier failed try
 
         try:
-            self.client.images.get(self.cfg.image)
-        except NotFound:
-            raise LaunchError(f"image {self.cfg.image} not found on host")
+            self.ensure_image(self.cfg.image)
+            self.ensure_image(self.cfg.cloudflared_image)
+        except Exception as exc:
+            raise LaunchError(f"could not get image: {exc}") from exc
 
         try:
             self.client.networks.create(net_name, labels=self._labels(booking_id, "network"))
