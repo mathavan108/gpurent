@@ -1,6 +1,7 @@
 "use client";
 // Home page: all GPUs with their state, an hours picker and a "Book & pay" button.
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, Booking, Checkout, Gpu } from "@/lib/api";
 import { pay } from "@/lib/checkout";
@@ -25,30 +26,65 @@ export function GpuList() {
     return () => clearInterval(t);
   }, [load]);
 
-  if (error) return <p className="text-red-600">Could not load GPUs: {error}</p>;
-  if (!gpus) return <p className="text-slate-500">Loading GPUs…</p>;
-  if (gpus.length === 0) return <p className="text-slate-500">No GPUs listed yet.</p>;
+  if (error && !gpus) {
+    return (
+      <div className="card p-6 text-sm">
+        <p className="font-medium">Can&apos;t reach the server right now.</p>
+        <p className="mt-1 text-muted">
+          It may be waking up (that takes up to a minute on our free plan). This page retries by itself.
+        </p>
+      </div>
+    );
+  }
+  if (!gpus) return <GpuListSkeleton />;
+  if (gpus.length === 0) {
+    return (
+      <div className="card p-6 text-sm">
+        <p className="font-medium">No GPUs online at the moment.</p>
+        <p className="mt-1 text-muted">
+          Our hosts are students too, so machines come and go. This list updates on its own — or{" "}
+          <Link href="/host" className="text-ink underline underline-offset-2">add your own GPU</Link>.
+        </p>
+      </div>
+    );
+  }
+
+  // Free GPUs first, then booked ones, offline last
+  const order = { available: 0, reserved: 1, booked: 2, offline: 3 };
+  const sorted = [...gpus].sort((a, b) => order[a.state] - order[b.state] || a.price_per_hour_paise - b.price_per_hour_paise);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {gpus.map((g) => <GpuCard key={g.id} gpu={g} onChange={load} />)}
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {sorted.map((g) => <GpuCard key={g.id} gpu={g} onChange={load} />)}
     </div>
   );
 }
 
-function StateBadge({ gpu }: { gpu: Gpu }) {
-  const styles: Record<string, string> = {
-    available: "bg-green-100 text-green-800",
-    booked: "bg-amber-100 text-amber-800",
-    reserved: "bg-amber-100 text-amber-800",
-    offline: "bg-slate-200 text-slate-600",
-  };
-  const label =
-    gpu.state === "available" ? "Available"
-    : gpu.state === "booked" && gpu.booked_until ? `Booked until ${hhmm(gpu.booked_until)}`
-    : gpu.state === "reserved" ? "Being booked"
-    : "Offline";
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${styles[gpu.state]}`}>{label}</span>;
+export function GpuListSkeleton() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {[0, 1].map((i) => (
+        <div key={i} className="card h-56 animate-pulse p-5">
+          <div className="h-5 w-32 rounded bg-line" />
+          <div className="mt-3 h-4 w-24 rounded bg-line/70" />
+          <div className="mt-10 h-9 rounded bg-line/60" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StateTag({ gpu }: { gpu: Gpu }) {
+  if (gpu.state === "available") return <span className="tag border-go/30 bg-go/5 text-go"><span className="dot" />Free now</span>;
+  if (gpu.state === "booked") {
+    return (
+      <span className="tag border-warn/30 bg-warn/5 text-warn">
+        <span className="dot" />{gpu.booked_until ? `In use till ${hhmm(gpu.booked_until)}` : "In use"}
+      </span>
+    );
+  }
+  if (gpu.state === "reserved") return <span className="tag border-warn/30 bg-warn/5 text-warn"><span className="dot" />Being booked</span>;
+  return <span className="tag border-line text-muted"><span className="dot" />Offline</span>;
 }
 
 function GpuCard({ gpu, onChange }: { gpu: Gpu; onChange: () => void }) {
@@ -58,6 +94,7 @@ function GpuCard({ gpu, onChange }: { gpu: Gpu; onChange: () => void }) {
   const { session } = useAuth();
   const router = useRouter();
   const total = gpu.price_per_hour_paise * hours;
+  const free = gpu.state === "available";
 
   async function book() {
     if (!session) return router.push("/login?next=/");
@@ -79,43 +116,42 @@ function GpuCard({ gpu, onChange }: { gpu: Gpu; onChange: () => void }) {
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between">
+    <div className={`card flex flex-col p-5 ${free ? "" : "opacity-75"}`}>
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{gpu.model}</h2>
-          <p className="text-sm text-slate-500">{gpu.vram_gb} GB VRAM · {rupees(gpu.price_per_hour_paise)}/hour</p>
+          <h3 className="font-semibold tracking-tight">{gpu.model}</h3>
+          <p className="mt-0.5 font-mono text-xs text-muted">{gpu.vram_gb} GB VRAM · CUDA</p>
         </div>
-        <StateBadge gpu={gpu} />
+        <StateTag gpu={gpu} />
       </div>
 
-      {gpu.state === "available" && (
-        <div className="mt-4">
-          <div className="flex gap-2">
+      <p className="mt-5 font-mono">
+        <span className="text-2xl font-semibold">{rupees(gpu.price_per_hour_paise)}</span>
+        <span className="text-sm text-muted"> / hour</span>
+      </p>
+      <p className="text-xs text-muted">hosted by {gpu.host_name}</p>
+
+      {free && (
+        <div className="mt-auto pt-5">
+          <div className="grid grid-cols-3 rounded-md border border-line p-0.5" role="radiogroup" aria-label="Hours">
             {HOUR_CHOICES.map((h) => (
               <button
                 key={h}
+                role="radio"
+                aria-checked={h === hours}
                 onClick={() => setHours(h)}
-                className={`flex-1 rounded-md border px-3 py-2 text-sm ${
-                  h === hours ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 hover:border-slate-500"
-                }`}
+                className={`rounded-[5px] py-1.5 text-sm ${h === hours ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
               >
-                {h} hr{h > 1 ? "s" : ""}
+                {h} h
               </button>
             ))}
           </div>
-          <button
-            onClick={book}
-            disabled={busy}
-            className="mt-3 w-full rounded-md bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {busy ? "Please wait…" : `Book & pay ${rupees(total)}`}
+          <button onClick={book} disabled={busy} className="btn-accent mt-2 w-full py-2.5">
+            {busy ? "Opening payment…" : `Book ${hours} h · ${rupees(total)}`}
           </button>
-          <p className="mt-2 text-xs text-slate-500">
-            {hours} × {rupees(gpu.price_per_hour_paise)}. Your time starts when the notebook is ready.
-          </p>
         </div>
       )}
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
     </div>
   );
 }

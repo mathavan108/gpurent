@@ -35,38 +35,48 @@ export function HostDashboard() {
   const share = config?.host_share_percent ?? 65;
 
   return (
-    <div className="space-y-8">
-      <section>
-        <h1 className="text-2xl font-semibold">Rent out your GPU</h1>
-        <p className="mt-1 text-slate-600">
-          Earn <b>{share}%</b> of every rental. Install our agent on your Ubuntu machine with an NVIDIA GPU;
-          students rent it by the hour and get a Jupyter notebook. Payouts by UPI every week.
-        </p>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
-          <li>Your machine runs renters&apos; code inside locked-down containers (no access to your files).</li>
-          <li>Keep it online: if it goes offline during a rental, the renter is moved or refunded and you
-            don&apos;t earn for the unused time.</li>
-          <li>New machines are checked and approved by us before they appear to renters.</li>
-        </ul>
+    <div className="space-y-10">
+      <section className="grid gap-8 md:grid-cols-[1.3fr_1fr]">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Rent out your GPU</h1>
+          <p className="mt-3 text-muted">
+            Your gaming laptop or PC earns money while you&apos;re not using it. Students rent it by the
+            hour for a Jupyter notebook, and you keep <b className="text-ink">{share}%</b> of every booking,
+            paid to your UPI ID every week.
+          </p>
+          {!session && (
+            <Link href="/login?next=/host" className="btn-primary mt-6">Log in to add your machine</Link>
+          )}
+        </div>
+        <dl className="card divide-y divide-line text-sm">
+          <div className="px-4 py-3">
+            <dt className="font-medium">What you need</dt>
+            <dd className="text-muted">An NVIDIA GPU (GTX 16xx / RTX), Windows or Ubuntu, and a steady internet connection.</dd>
+          </div>
+          <div className="px-4 py-3">
+            <dt className="font-medium">Your files stay yours</dt>
+            <dd className="text-muted">Renters run inside a locked-down container with no access to your disk.</dd>
+          </div>
+          <div className="px-4 py-3">
+            <dt className="font-medium">Stay online</dt>
+            <dd className="text-muted">If your machine drops mid-rental, the renter is moved or refunded and that time isn&apos;t paid.</dd>
+          </div>
+        </dl>
       </section>
 
-      {!session ? (
-        <p>
-          <Link href="/login?next=/host" className="btn-primary">Log in to add your machine</Link>
-        </p>
-      ) : (
+      {session && (
         <>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-red-700">{error}</p>}
           {earnings && <EarningsSummary e={earnings} />}
 
           {newKey && <KeyPanel name={newKey.name} secret={newKey.key} onClose={() => setNewKey(null)} />}
 
           <section className="space-y-3">
-            <h2 className="text-lg font-semibold">Your machines</h2>
+            <h2 className="text-lg font-semibold tracking-tight">Your machines</h2>
             {machines === null ? (
-              <p className="text-slate-500">Loading…</p>
+              <p className="text-muted">Loading…</p>
             ) : machines.length === 0 ? (
-              <p className="text-slate-500">No machines yet. Add one below.</p>
+              <p className="text-muted">No machines yet. Add one below.</p>
             ) : (
               machines.map((m) => (
                 <MachineCard key={m.id} m={m} config={config} onChange={load}
@@ -91,11 +101,11 @@ function EarningsSummary({ e }: { e: Earnings }) {
     ["Next payout", e.totals.owed_paise],
   ] as const;
   return (
-    <section className="grid grid-cols-3 gap-3">
+    <section className="grid gap-3 sm:grid-cols-3">
       {tiles.map(([label, paise]) => (
-        <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">{label}</p>
-          <p className="text-xl font-semibold">{rupees(paise)}</p>
+        <div key={label} className="card p-4">
+          <p className="label">{label}</p>
+          <p className="font-mono text-2xl font-semibold">{rupees(paise)}</p>
         </div>
       ))}
     </section>
@@ -104,12 +114,12 @@ function EarningsSummary({ e }: { e: Earnings }) {
 
 function StatusBadge({ m }: { m: Machine }) {
   const [label, style] =
-    m.status === "disabled" ? ["Disabled by admin", "bg-red-100 text-red-800"]
-    : !m.approved ? ["Waiting for approval", "bg-amber-100 text-amber-800"]
-    : m.status !== "online" ? ["Offline", "bg-slate-200 text-slate-700"]
-    : !m.accepting ? ["Paused", "bg-slate-200 text-slate-700"]
-    : ["Online", "bg-green-100 text-green-800"];
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${style}`}>{label}</span>;
+    m.status === "disabled" ? ["Disabled by admin", "border-red-200 bg-red-50 text-red-700"]
+    : !m.approved ? [m.status === "online" ? "Online · waiting for approval" : "Waiting for approval", "border-warn/30 bg-warn/5 text-warn"]
+    : m.status !== "online" ? ["Offline", "border-line text-muted"]
+    : !m.accepting ? ["Paused", "border-line text-muted"]
+    : ["Online", "border-go/30 bg-go/5 text-go"];
+  return <span className={`tag ${style}`}><span className="dot" />{label}</span>;
 }
 
 function MachineCard({ m, config, onChange, onNewKey }: {
@@ -134,7 +144,7 @@ function MachineCard({ m, config, onChange, onNewKey }: {
   const togglePause = () =>
     run(() => api(`/host/machines/${m.id}`, { method: "PATCH", body: { accepting: !m.accepting } }));
   const rotateKey = () => {
-    if (!window.confirm("Make a new key? The agent stops working until you put the new key in its .env file.")) return;
+    if (!window.confirm("Make a new key? The old one stops working right away; you then paste the new install line on that machine.")) return;
     run(async () => {
       const { host_secret_key } = await api<{ host_secret_key: string }>(`/host/machines/${m.id}/new-key`, { method: "POST" });
       onNewKey(host_secret_key);
@@ -142,11 +152,11 @@ function MachineCard({ m, config, onChange, onNewKey }: {
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="card p-5">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-base font-semibold">{m.name}</h3>
         <StatusBadge m={m} />
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-muted">
           {m.mode ? `${m.mode} mode · ` : ""}last seen {ago(m.last_seen)}
         </span>
         <div className="ml-auto flex gap-2">
@@ -158,16 +168,16 @@ function MachineCard({ m, config, onChange, onNewKey }: {
           <button disabled={busy} onClick={rotateKey} className="btn-secondary text-sm">New key</button>
         </div>
       </div>
-      <p className="mt-1 text-sm text-slate-500">Payouts to UPI: {m.upi_id ?? "not set"}</p>
+      <p className="mt-1 text-sm text-muted">Payouts to UPI: {m.upi_id ?? "not set"}</p>
 
       {m.gpus.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-600">
+        <p className="mt-3 text-sm text-muted">
           Waiting for your agent to connect… Once it runs, your GPU appears here automatically.
         </p>
       ) : (
         m.gpus.map((g) => <GpuRow key={g.id} g={g} config={config} onChange={onChange} />)
       )}
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
     </div>
   );
 }
@@ -192,20 +202,20 @@ function GpuRow({ g, config, onChange }: { g: MachineGpu; config: HostConfig | n
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-paper px-3 py-2 text-sm">
       <span className="font-medium">{g.model} · {g.vram_gb} GB</span>
-      <span className="text-slate-600">{rental}</span>
+      <span className="text-muted">{rental}</span>
       <label className="ml-auto flex items-center gap-1">
         ₹
         <input
           type="number" min={(config?.min_price_paise ?? 500) / 100} max={(config?.max_price_paise ?? 10000) / 100}
           step="1" value={price} onChange={(e) => setPrice(e.target.value)}
-          className="w-20 rounded border border-slate-300 px-2 py-1"
+          className="input w-20 py-1 font-mono"
         />
         /hour
       </label>
       <button onClick={save} className="btn-secondary py-1 text-sm">Save price</button>
-      {msg && <span className="w-full text-xs text-slate-600">{msg}</span>}
+      {msg && <span className="w-full text-xs text-muted">{msg}</span>}
     </div>
   );
 }
@@ -237,31 +247,31 @@ function AddMachine({ config, onAdded }: { config: HostConfig | null; onAdded: (
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-semibold">Add a machine</h2>
+    <form onSubmit={submit} className="space-y-3 card p-5">
+      <h2 className="text-lg font-semibold tracking-tight">Add a machine</h2>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm">
           Machine name
           <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="my-rtx3060"
-                 className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" />
+                 className="input mt-1" />
         </label>
         <label className="text-sm">
           Your UPI ID (for payouts)
           <input required value={upi} onChange={(e) => setUpi(e.target.value)} placeholder="name@okaxis"
-                 className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" />
+                 className="input mt-1" />
         </label>
         <label className="text-sm">
           Price per hour (₹{min}–₹{max})
           <input required type="number" min={min} max={max} step="1" value={price}
                  onChange={(e) => setPrice(e.target.value)}
-                 className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" />
+                 className="input mt-1" />
         </label>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         Name: lowercase letters, numbers and dashes. You keep {config?.host_share_percent ?? 65}% of the price.
       </p>
       <button disabled={busy} className="btn-primary">{busy ? "Adding…" : "Add machine & get agent key"}</button>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-700">{error}</p>}
     </form>
   );
 }
@@ -282,8 +292,8 @@ function KeyPanel({ name, secret, onClose }: { name: string; secret: string; onC
   const line = installLines(name, secret)[os];
   const copy = () => navigator.clipboard.writeText(line).then(() => setCopied(true));
   return (
-    <section className="rounded-xl border-2 border-blue-300 bg-blue-50 p-5">
-      <h2 className="text-lg font-semibold">Connect “{name}”: one line to paste</h2>
+    <section className="card border-accent/50 p-5">
+      <h2 className="text-lg font-semibold tracking-tight">Connect “{name}”: one line to paste</h2>
       <p className="mt-1 text-sm text-red-700">
         Copy it now: it contains this machine&apos;s secret key and is shown only once. Don&apos;t share it.
       </p>
@@ -297,7 +307,7 @@ function KeyPanel({ name, secret, onClose }: { name: string; secret: string; onC
         ))}
       </div>
 
-      <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-slate-700">
+      <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-muted">
         {os === "windows" ? (
           <>
             <li>Install the latest <a className="underline" href="https://www.nvidia.com/Download/index.aspx" target="_blank" rel="noreferrer">NVIDIA driver</a> and{" "}
@@ -312,12 +322,12 @@ function KeyPanel({ name, secret, onClose }: { name: string; secret: string; onC
           </>
         )}
       </ol>
-      <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-slate-900 p-3 text-xs text-slate-100">{line}</pre>
+      <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-ink p-3 font-mono text-xs text-paper">{line}</pre>
       <div className="mt-3 flex flex-wrap gap-3">
         <button onClick={copy} className="btn-primary">{copied ? "Copied ✓" : "Copy"}</button>
         <button onClick={onClose} className="btn-secondary">I saved it</button>
       </div>
-      <p className="mt-3 text-sm text-slate-700">
+      <p className="mt-3 text-sm text-muted">
         It checks the GPU, downloads everything (about 5 GB the first time) and starts the agent.
         Your GPU is detected automatically and shows <b>Online</b> here, then waits for our approval.
       </p>
@@ -329,10 +339,10 @@ function RecentRentals({ e }: { e: Earnings }) {
   if (e.recent.length === 0 && e.payouts.length === 0) return null;
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Recent rentals</h2>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <h2 className="text-lg font-semibold tracking-tight">Recent rentals</h2>
+      <div className="overflow-x-auto card">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-slate-500">
+          <thead className="bg-paper text-left text-muted">
             <tr>
               <th className="px-3 py-2">Date</th><th className="px-3 py-2">Machine</th>
               <th className="px-3 py-2">Hours</th><th className="px-3 py-2">Status</th>
@@ -342,7 +352,7 @@ function RecentRentals({ e }: { e: Earnings }) {
           </thead>
           <tbody>
             {e.recent.map((r) => (
-              <tr key={r.id} className="border-t border-slate-100">
+              <tr key={r.id} className="border-t border-line">
                 <td className="px-3 py-2">{new Date(r.created_at).toLocaleDateString()}</td>
                 <td className="px-3 py-2">{r.machine}</td>
                 <td className="px-3 py-2">{r.hours}</td>
@@ -351,7 +361,7 @@ function RecentRentals({ e }: { e: Earnings }) {
                 <td className="px-3 py-2">{rupees(r.refunded_paise)}</td>
                 <td className="px-3 py-2">
                   {r.host_share_paise === null ? "pending" : rupees(r.host_share_paise)}
-                  {r.paid_out && <span className="ml-1 text-xs text-green-700">paid</span>}
+                  {r.paid_out && <span className="ml-1 text-xs text-go">paid</span>}
                 </td>
               </tr>
             ))}
@@ -360,8 +370,8 @@ function RecentRentals({ e }: { e: Earnings }) {
       </div>
       {e.payouts.length > 0 && (
         <>
-          <h2 className="text-lg font-semibold">Payouts</h2>
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white text-sm">
+          <h2 className="text-lg font-semibold tracking-tight">Payouts</h2>
+          <ul className="divide-y divide-line card text-sm">
             {e.payouts.map((p) => (
               <li key={p.id} className="flex justify-between px-3 py-2">
                 <span>{p.machine} · {p.period_start} to {p.period_end}</span>

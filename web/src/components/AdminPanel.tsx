@@ -37,14 +37,14 @@ export function AdminPanel() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">Admin</h1>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+      {error && <p className="text-sm text-red-700">{error}</p>}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Hosts</h2>
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <h2 className="text-lg font-semibold tracking-tight">Hosts</h2>
+        <div className="overflow-x-auto card">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-slate-500">
+            <thead className="bg-paper text-left text-muted">
               <tr>
                 <th className="px-3 py-2">Machine</th><th className="px-3 py-2">Owner</th>
                 <th className="px-3 py-2">GPU</th><th className="px-3 py-2">Status</th>
@@ -56,22 +56,22 @@ export function AdminPanel() {
                 const g = h.gpus?.[0];
                 const badRate = h.bookings_30d > 0 && h.host_failures_30d / h.bookings_30d > 0.1;
                 return (
-                  <tr key={h.id} className="border-t border-slate-100 align-top">
+                  <tr key={h.id} className="border-t border-line align-top">
                     <td className="px-3 py-2">
                       <b>{h.name}</b>
-                      <div className="text-xs text-slate-500">{h.mode ?? "-"} · seen {ago(h.last_seen)}</div>
+                      <div className="text-xs text-muted">{h.mode ?? "-"} · seen {ago(h.last_seen)}</div>
                     </td>
                     <td className="px-3 py-2">
                       {h.owner_email ?? "(platform)"}
-                      <div className="text-xs text-slate-500">UPI {h.upi_id ?? "-"}</div>
+                      <div className="text-xs text-muted">UPI {h.upi_id ?? "-"}</div>
                     </td>
                     <td className="px-3 py-2">
                       {g ? `${g.model} ${g.vram_gb} GB · ${rupees(g.price_per_hour_paise)}/h` : "not connected yet"}
                     </td>
                     <td className="px-3 py-2">
                       {h.status}
-                      {!h.approved && <span className="ml-1 font-medium text-amber-700">· needs approval</span>}
-                      {!h.accepting && <span className="ml-1 text-slate-500">· paused</span>}
+                      {!h.approved && <span className="ml-1 font-medium text-warn">· needs approval</span>}
+                      {!h.accepting && <span className="ml-1 text-muted">· paused</span>}
                     </td>
                     <td className={`px-3 py-2 ${badRate ? "font-semibold text-red-700" : ""}`}>
                       {h.host_failures_30d} of {h.bookings_30d}
@@ -106,19 +106,19 @@ export function AdminPanel() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
-          <h2 className="text-lg font-semibold">Payouts owed</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Payouts owed</h2>
           <label className="ml-auto text-sm">
             Rentals settled up to{" "}
             <input type="date" value={until} onChange={(e) => setUntil(e.target.value)}
-                   className="rounded border border-slate-300 px-2 py-1" />
+                   className="input w-auto py-1" />
           </label>
         </div>
         {owed.length === 0 ? (
-          <p className="text-slate-500">Nothing owed.</p>
+          <p className="text-muted">Nothing owed.</p>
         ) : (
           owed.map((o) => <PayoutRow key={o.id} o={o} until={until} onPaid={load} onError={setError} />)
         )}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted">
           Send the amount with your UPI app first, then enter the UTR / reference number and click Record.
         </p>
       </section>
@@ -140,13 +140,13 @@ function PayoutRow({ o, until, onPaid, onError }: {
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+    <div className="flex flex-wrap items-center gap-3 card p-4 text-sm">
       <span className="font-medium">{o.name}</span>
-      <span className="text-slate-500">{o.owner_email ?? "(platform)"} · UPI {o.upi_id ?? "not set"}</span>
+      <span className="text-muted">{o.owner_email ?? "(platform)"} · UPI {o.upi_id ?? "not set"}</span>
       <span>{o.bookings} rentals</span>
       <span className="text-base font-semibold">{rupees(o.owed_paise)}</span>
       <input value={utr} onChange={(e) => setUtr(e.target.value)} placeholder="UTR / reference"
-             className="ml-auto rounded border border-slate-300 px-2 py-1" />
+             className="ml-auto input w-auto py-1" />
       <button disabled={!utr.trim()} onClick={record} className="btn-primary py-1">Record payout</button>
     </div>
   );
