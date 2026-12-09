@@ -1,4 +1,4 @@
-# GPU Rental Marketplace â€” Phase 1
+# RentRig — GPU rental marketplace, Phase 1
 
 Students rent a GPU by the hour, pay with UPI (Razorpay), and get a private Jupyter notebook
 in the browser. Hosts get 65 %, the platform keeps 35 %.

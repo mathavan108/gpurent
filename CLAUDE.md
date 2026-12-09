@@ -1,4 +1,4 @@
-# GPU Rental Marketplace (Phase 1) — project notes for Claude
+# RentRig — GPU rental marketplace (Phase 1) — project notes for Claude
 
 Students in India rent a GPU by the hour and get a private Jupyter notebook in the browser.
 The owner is a student: explain what each part does, give exact commands, prefer simple readable

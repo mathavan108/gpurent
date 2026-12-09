@@ -1,4 +1,4 @@
-# GPU Rental - Windows host installer.
+# RentRig - Windows host installer.
 # The website's "Rent out your GPU" page gives you the exact line to paste into PowerShell:
 #   $env:GPURENT_API='...'; $env:GPURENT_KEY='...'; $env:GPURENT_NAME='...'; irm https://<site>/install-host.ps1 | iex
 # It checks the GPU and Docker Desktop, downloads the ready-made images and starts the agent.
@@ -84,7 +84,7 @@ function Install-GpuRentHost {
     $memGb = [math]::Max(2, [math]::Floor($ramGb / 2) - 1)
     $cpus = [math]::Max(2, [math]::Floor([Environment]::ProcessorCount / 2))
 
-    Say "Starting the GPU Rental agent..."
+    Say "Starting the RentRig agent..."
     & docker rm -f gpurent-agent *> $null
     & docker run -d --name gpurent-agent --restart unless-stopped --gpus all `
         -v /var/run/docker.sock:/var/run/docker.sock `

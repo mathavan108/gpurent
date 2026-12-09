@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { GpuList, GpuListSkeleton } from "@/components/GpuList";
 
-export const metadata = { title: "Find a GPU — gpurent" };
+export const metadata = { title: "Find a GPU — RentRig" };
 
 // "Find a GPU": cards on the left, your booking on the right
 export default function GpusPage() {

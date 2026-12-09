@@ -13,7 +13,7 @@ const body = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-body" });
 const code = JetBrains_Mono({ subsets: ["latin"], variable: "--font-code" });
 
 export const metadata: Metadata = {
-  title: "gpurent — rent a GPU by the hour, pay with UPI",
+  title: "RentRig — rent a GPU by the hour, pay with UPI",
   description: "Rent an NVIDIA GPU by the hour and get a private Jupyter notebook with PyTorch in your browser.",
 };
 
@@ -39,7 +39,7 @@ function Footer() {
   return (
     <footer className="border-t border-line">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-7 text-sm text-muted">
-        <span>gpurent · made in India for students</span>
+        <span>RentRig · made in India for students</span>
         <Link href="/gpus" className="navlink">Find a GPU</Link>
         <Link href="/host" className="navlink">Rent out your GPU</Link>
         <span className="ml-auto font-mono text-xs">early testing · no real money yet</span>

@@ -36,7 +36,7 @@ function openRazorpay(c: Checkout, email: string): Promise<PaymentResult | null>
       amount: c.amount_paise,
       currency: c.currency,
       order_id: c.order_id,
-      name: "GPU Rental",
+      name: "RentRig",
       description: c.kind === "extension" ? "Extend 1 hour" : "GPU booking",
       prefill: { email },
       handler: (resp: PaymentResult) => resolve(resp),

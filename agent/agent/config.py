@@ -32,7 +32,7 @@ class Config:
 
 
 def load_config(argv=None) -> Config:
-    parser = argparse.ArgumentParser(description="GPU rental host agent")
+    parser = argparse.ArgumentParser(description="RentRig host agent")
     parser.add_argument("--env", default=".env", help="settings file (default: .env)")
     args = parser.parse_args(argv)
     # Values in the file win over values already in the environment

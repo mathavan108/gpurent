@@ -1,4 +1,4 @@
-// Home page = "About": what gpurent is, how it works, what you can build, for GPU owners, FAQ.
+// Home page = "About": what RentRig is, how it works, what you can build, for GPU owners, FAQ.
 // Scroll effects come from classes in globals.css (reveal, hero-out, tilt-in, light-up, hscroll ...).
 import Link from "next/link";
 

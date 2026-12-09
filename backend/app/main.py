@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
     db.pool.close()
 
 
-app = FastAPI(title="GPU Rental API", lifespan=lifespan)
+app = FastAPI(title="RentRig API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),  # only our website may call the API from a browser

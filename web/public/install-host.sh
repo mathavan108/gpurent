@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPU Rental - Linux (Ubuntu) host installer.
+# RentRig - Linux (Ubuntu) host installer.
 # The website's "Rent out your GPU" page gives you the exact line to paste:
 #   curl -fsSL https://<site>/install-host.sh | GPURENT_API=... GPURENT_KEY=... GPURENT_NAME=... bash
 # Needs: NVIDIA driver, Docker Engine, NVIDIA Container Toolkit (docs/gpu-host-setup.md, steps 2-4).
@@ -40,7 +40,7 @@ RAM_GB=$(awk '/MemTotal/ {print int($2/1024/1024)}' /proc/meminfo)
 MEM_GB=$(( RAM_GB / 2 - 1 )); [ "$MEM_GB" -lt 2 ] && MEM_GB=2
 CPUS=$(( $(nproc) / 2 )); [ "$CPUS" -lt 2 ] && CPUS=2
 
-say "Starting the GPU Rental agent..."
+say "Starting the RentRig agent..."
 $DOCKER rm -f gpurent-agent >/dev/null 2>&1 || true
 $DOCKER run -d --name gpurent-agent --restart unless-stopped --gpus all \
   -v /var/run/docker.sock:/var/run/docker.sock \

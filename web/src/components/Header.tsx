@@ -21,7 +21,7 @@ export function Header() {
       <div className="mx-auto flex max-w-6xl items-center gap-7 px-5 py-3.5">
         <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold hover:text-ink">
           <ChipMark />
-          gpurent
+          RentRig
         </Link>
 
         <nav className="hidden items-center gap-6 sm:flex">

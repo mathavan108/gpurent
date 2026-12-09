@@ -4,7 +4,7 @@
 #   sudo systemctl daemon-reload && sudo systemctl enable --now gpurent-agent
 #   journalctl -u gpurent-agent -f        # live logs
 [Unit]
-Description=GPU rental host agent
+Description=RentRig host agent
 After=network-online.target docker.service gpurent-firewall.service
 Wants=network-online.target
 Requires=docker.service
